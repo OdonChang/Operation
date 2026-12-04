@@ -1,0 +1,2910 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>店面營收與細分成本管理工具 — 雲端同步版</title>
+
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans TC"', 'system-ui', '-apple-system', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      background-color: #f8fafc;
+      font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .num {
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .tab-btn-active {
+      color: #059669;
+      border-bottom: 2px solid #059669;
+      font-weight: 600;
+    }
+    .mobile-nav-active {
+      color: #059669;
+      font-weight: 600;
+    }
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .spin-anim {
+      animation: spinSlow 1s linear infinite;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased pb-24 lg:pb-10">
+
+  <!-- ==================== 模擬資料提示橫幅 ==================== -->
+  <div id="demoBanner" class="hidden bg-amber-50 border-b border-amber-200 px-4 py-2.5">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs sm:text-sm text-amber-900">
+      <div class="flex items-start sm:items-center gap-2">
+        <i data-lucide="sparkles" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0"></i>
+        <span>
+          <strong>目前為近 45 天台灣湯品與草本飲品門市模擬資料</strong>（含定期大宗進貨乾貨與包材，<strong>不會自動上傳</strong>至 Google 試算表），方便先體驗圖表與佔比警戒。
+        </span>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="promptClearDemoData()" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl transition shadow-xs">
+          清空模擬資料，開始正式記帳
+        </button>
+        <button onclick="dismissDemoBanner()" title="暫時隱藏橫幅" class="p-1 text-amber-700 hover:bg-amber-100 rounded-lg transition">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 頂部固定導覽列 ==================== -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-xs">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 gap-2 sm:gap-3">
+        <!-- 品牌識別 -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <i data-lucide="soup" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-sm sm:text-base font-bold text-slate-900 leading-tight truncate">店面營收成本管理</h1>
+            <p class="text-[11px] text-slate-500 hidden sm:block truncate">細分食材包材監控・Google 試算表雲端同步</p>
+          </div>
+        </div>
+
+        <!-- 電腦版 5 分頁導覽 -->
+        <nav class="hidden lg:flex items-center gap-1 h-full">
+          <button data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-tab px-3 h-full flex items-center gap-1.5 text-sm text-slate-600 hover:text-emerald-600 transition">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i> 總覽儀表板
+          </button>
+          <button data-tab="ledger" onclick="switchTab('ledger')" class="nav-tab px-3 h-full flex items-center gap-1.5 text-sm text-slate-600 hover:text-emerald-600 transition">
+            <i data-lucide="receipt" class="w-4 h-4"></i> 快速記帳與明細
+          </button>
+          <button data-tab="pnl" onclick="switchTab('pnl')" class="nav-tab px-3 h-full flex items-center gap-1.5 text-sm text-slate-600 hover:text-emerald-600 transition">
+            <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> 月度損益表
+          </button>
+          <button data-tab="categories" onclick="switchTab('categories')" class="nav-tab px-3 h-full flex items-center gap-1.5 text-sm text-slate-600 hover:text-emerald-600 transition">
+            <i data-lucide="sliders-horizontal" class="w-4 h-4"></i> 分類與警戒設定
+          </button>
+          <button data-tab="cloud" onclick="switchTab('cloud')" class="nav-tab px-3 h-full flex items-center gap-1.5 text-sm text-slate-600 hover:text-emerald-600 transition">
+            <i data-lucide="cloud" class="w-4 h-4"></i> 雲端同步與備份
+          </button>
+        </nav>
+
+        <!-- 右側：即時雲端狀態燈號 + 手動同步鈕 + 快捷記帳 -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <!-- 即時狀態燈號膠囊 -->
+          <button id="syncStatusPill" onclick="handleStatusPillClick()" title="點擊檢視雲端設定或重試失敗同步"
+            class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200/70">
+            <span id="syncStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0"></span>
+            <span id="syncStatusText" class="max-w-[125px] sm:max-w-none truncate">單機模式</span>
+          </button>
+
+          <!-- 手動同步刷新鈕（設定雲端後顯示） -->
+          <button id="headerManualSyncBtn" onclick="manualSyncNow()" title="立即與 Google 試算表同步"
+            class="hidden p-2 rounded-xl border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-slate-600 hover:text-emerald-700 transition">
+            <i id="headerManualSyncIcon" data-lucide="refresh-cw" class="w-4 h-4"></i>
+          </button>
+
+          <!-- 記一筆按鈕 -->
+          <button onclick="switchTab('ledger'); focusQuickAmount();"
+            class="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white text-xs sm:text-sm font-semibold shadow-xs transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span class="hidden xs:inline sm:inline">記一筆</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 主內容區 ==================== -->
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-5 sm:py-6">
+
+    <!-- ==================== 分頁 1：總覽儀表板 ==================== -->
+    <section id="tab-dashboard" class="tab-section space-y-5 sm:space-y-6">
+      <!-- 控制列：粒度與區間 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <!-- 按日 / 按週 / 按月 -->
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs sm:text-sm font-semibold text-slate-700 flex items-center gap-1.5">
+              <i data-lucide="bar-chart-3" class="w-4 h-4 text-emerald-600"></i> 統計粒度：
+            </span>
+            <div class="inline-flex p-1 bg-slate-100 rounded-xl">
+              <button onclick="setGranularity('day')" data-gran="day" class="gran-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition">按日</button>
+              <button onclick="setGranularity('week')" data-gran="week" class="gran-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition">按週</button>
+              <button onclick="setGranularity('month')" data-gran="month" class="gran-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition">按月</button>
+            </div>
+          </div>
+
+          <!-- 區間篩選 -->
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs sm:text-sm font-semibold text-slate-700 mr-1">區間：</span>
+            <button onclick="setDatePreset('last14')" data-preset="last14" class="preset-btn px-2.5 py-1.5 rounded-xl text-xs font-medium transition">近 14 天</button>
+            <button onclick="setDatePreset('last30')" data-preset="last30" class="preset-btn px-2.5 py-1.5 rounded-xl text-xs font-medium transition">近 30 天</button>
+            <button onclick="setDatePreset('last45')" data-preset="last45" class="preset-btn px-2.5 py-1.5 rounded-xl text-xs font-medium transition">近 45 天</button>
+            <button onclick="setDatePreset('thisMonth')" data-preset="thisMonth" class="preset-btn px-2.5 py-1.5 rounded-xl text-xs font-medium transition">本月</button>
+            <button onclick="setDatePreset('lastMonth')" data-preset="lastMonth" class="preset-btn px-2.5 py-1.5 rounded-xl text-xs font-medium transition">上月</button>
+            <button onclick="setDatePreset('all')" data-preset="all" class="preset-btn px-2.5 py-1.5 rounded-xl text-xs font-medium transition">全部</button>
+          </div>
+        </div>
+
+        <!-- 按日分析提醒 -->
+        <div id="dailyTipBanner" class="hidden flex items-start sm:items-center gap-2 px-3.5 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+          <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0"></i>
+          <span><strong>經營檢視小提示：</strong>單日若剛好有大宗進貨（如中藥材乾貨、整批包材），當日成本佔比會飆高失真。建議切換至<strong>「按週」</strong>或<strong>「按月」</strong>判讀真實毛利結構。</span>
+        </div>
+      </div>
+
+      <!-- 4 張核心 KPI 卡片 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- 總營收 -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-medium text-slate-500">期間總營收</span>
+            <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <i data-lucide="trending-up" class="w-5 h-5"></i>
+            </div>
+          </div>
+          <div id="kpiRevenue" class="num mt-3 text-2xl font-bold text-slate-900">NT$ 0</div>
+          <div id="kpiRevSub" class="num mt-1.5 text-xs text-slate-500">日均 NT$ 0</div>
+        </div>
+
+        <!-- 食材與包材成本 -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-medium text-slate-500">食材與包材成本</span>
+            <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+              <i data-lucide="shopping-basket" class="w-5 h-5"></i>
+            </div>
+          </div>
+          <div id="kpiCogs" class="num mt-3 text-2xl font-bold text-amber-600">NT$ 0</div>
+          <div class="mt-1.5 flex items-center justify-between text-xs gap-2">
+            <span id="kpiCogsPct" class="num text-slate-500">佔營收 0.0%</span>
+            <span id="kpiGrossMargin" class="num font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-lg">毛利率 0.0%</span>
+          </div>
+        </div>
+
+        <!-- 營業費用 -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-medium text-slate-500">營業費用</span>
+            <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+              <i data-lucide="building-2" class="w-5 h-5"></i>
+            </div>
+          </div>
+          <div id="kpiOpex" class="num mt-3 text-2xl font-bold text-rose-600">NT$ 0</div>
+          <div class="mt-1.5 flex items-center justify-between text-xs">
+            <span class="text-slate-500">佔總營收比例</span>
+            <span id="kpiOpexPct" class="num font-semibold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-lg">0.0%</span>
+          </div>
+        </div>
+
+        <!-- 預估淨利 -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-medium text-slate-500">預估淨利</span>
+            <div class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center">
+              <i data-lucide="wallet" class="w-5 h-5"></i>
+            </div>
+          </div>
+          <div id="kpiNetProfit" class="num mt-3 text-2xl font-bold text-emerald-600">NT$ 0</div>
+          <div class="mt-1.5 flex items-center justify-between text-xs">
+            <span id="kpiGrossSub" class="num text-slate-500">毛利 NT$ 0</span>
+            <span id="kpiNetMargin" class="num font-semibold px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700">淨利率 0.0%</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 細分食材與包材佔營收比監控卡片 -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-sm sm:text-base font-bold text-slate-800 flex items-center gap-2">
+            <i data-lucide="flame" class="w-4 h-4 text-amber-600"></i>
+            細分食材與包材佔營收比監控
+          </h2>
+          <button onclick="switchTab('categories')" class="text-xs font-semibold text-emerald-700 hover:underline shrink-0">調整分類與警戒線 →</button>
+        </div>
+        <div id="cogsMonitorGrid" class="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <!-- JS 動態渲染 -->
+        </div>
+      </div>
+
+      <!-- 圖表 1：營收、直接成本與淨利趨勢圖 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs">
+        <div class="mb-4">
+          <h3 class="text-base font-bold text-slate-800">營收、直接成本與淨利趨勢圖</h3>
+          <p id="chart1Subtitle" class="text-xs text-slate-500 mt-0.5">長條為期間總營收與食材包材直接成本，折線為營業淨利走勢</p>
+        </div>
+        <div class="relative h-72 sm:h-80 w-full">
+          <canvas id="mainTrendChart"></canvas>
+        </div>
+      </div>
+
+      <!-- 圖表 2：各項食材與包材佔營收比例 (%) 走勢折線圖 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
+        <div>
+          <h3 class="text-base font-bold text-slate-800">各項食材與包材佔營收比例 (%) 走勢折線圖</h3>
+          <p class="text-xs text-slate-500 mt-0.5">勾選下方項目以獨立觀察哪一類食材或包材佔比異常上升、拉低毛利</p>
+        </div>
+        <div id="ratioToggleContainer" class="flex flex-wrap gap-2"></div>
+        <div class="relative h-64 sm:h-72 w-full">
+          <canvas id="cogsRatioChart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 2：快速記帳與明細 ==================== -->
+    <section id="tab-ledger" class="tab-section hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- 左側：櫃檯快速記帳表單 -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs lg:sticky lg:top-24">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="zap" class="w-4 h-4 text-emerald-600"></i> 櫃檯快速記帳
+            </h2>
+            <span class="text-xs text-slate-400">支援樂觀即時寫入</span>
+          </div>
+
+          <form id="quickEntryForm" onsubmit="return false;" class="space-y-4">
+            <!-- 大類切換 -->
+            <div class="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-xl">
+              <button type="button" onclick="setQuickType('income')" data-qtype="income" class="qtype-btn py-2.5 text-xs sm:text-sm font-semibold rounded-lg transition">營業收入</button>
+              <button type="button" onclick="setQuickType('cogs')" data-qtype="cogs" class="qtype-btn py-2.5 text-xs sm:text-sm font-semibold rounded-lg transition">食材與包材</button>
+              <button type="button" onclick="setQuickType('opex')" data-qtype="opex" class="qtype-btn py-2.5 text-xs sm:text-sm font-semibold rounded-lg transition">營業費用</button>
+            </div>
+            <input type="hidden" id="quickType" value="cogs" />
+            <input type="hidden" id="quickSubCat" value="" />
+
+            <!-- 大尺寸觸控友善子分類按鈕 -->
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-2">點選子分類</label>
+              <div id="quickSubCatButtons" class="flex flex-wrap gap-2">
+                <!-- JS 動態渲染 -->
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">日期</label>
+                <input type="date" id="quickDate" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">金額 (NT$)</label>
+                <input type="number" id="quickAmount" inputmode="numeric" min="1" step="1" required placeholder="輸入金額"
+                  class="num w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-base font-bold focus:ring-2 focus:ring-emerald-500 outline-none" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">備註（品項、斤兩或供應商）</label>
+              <input type="text" id="quickNote" placeholder="例：市場去骨雞腿 15 斤、1200ml 湯碗 500 個"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+            </div>
+
+            <!-- 雙送出按鈕 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              <button type="button" onclick="handleQuickSubmit(true)"
+                class="py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.98] text-white text-sm font-semibold shadow-xs transition">
+                儲存並繼續記下一筆
+              </button>
+              <button type="button" onclick="handleQuickSubmit(false)"
+                class="py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-sm font-semibold shadow-xs transition">
+                儲存
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- 右側：可篩選收支明細 -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <select id="ledgerMonth" onchange="renderLedger()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="all">全部月份</option>
+              </select>
+              <select id="ledgerType" onchange="updateLedgerSubCatOptions(); renderLedger();" class="px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="all">全部大類</option>
+                <option value="income">營業收入</option>
+                <option value="cogs">食材與包材</option>
+                <option value="opex">營業費用</option>
+              </select>
+              <select id="ledgerSubCat" onchange="renderLedger()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs sm:text-sm bg-white outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="all">全部子分類</option>
+              </select>
+            </div>
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100">
+              <div class="relative flex-1">
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input type="text" id="ledgerSearch" oninput="renderLedger()" placeholder="搜尋備註、子分類或金額..."
+                  class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 focus:bg-white outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div id="ledgerSummary" class="num text-xs font-semibold text-slate-600 shrink-0">共 0 筆</div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500">
+                    <th class="py-3 px-4">日期</th>
+                    <th class="py-3 px-4">分類 / 備註</th>
+                    <th class="py-3 px-4 text-right">金額</th>
+                    <th class="py-3 px-4 text-center">操作</th>
+                  </tr>
+                </thead>
+                <tbody id="ledgerTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+              </table>
+            </div>
+            <div id="ledgerEmpty" class="hidden py-12 text-center text-slate-400 text-sm">尚無符合條件的收支明細</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 3：月度損益表 ==================== -->
+    <section id="tab-pnl" class="tab-section hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">月度餐飲營業損益表 (P&L)</h2>
+          <p class="text-xs text-slate-500 mt-0.5">雙層損益結構：完整拆解各項食材與包材佔營收比例，並與上月比較增減</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <select id="pnlMonthSelect" onchange="renderPnL()" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 bg-white focus:ring-2 focus:ring-emerald-500 outline-none"></select>
+          <button onclick="exportCurrentMonthPnLCsv()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-medium transition">
+            <i data-lucide="download" class="w-4 h-4"></i> 匯出本月 CSV
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                <th class="py-3.5 px-5">損益項目 / 子分類</th>
+                <th id="pnlCurrHeader" class="py-3.5 px-5 text-right">本月金額</th>
+                <th class="py-3.5 px-5 text-right">佔營收 %</th>
+                <th id="pnlPrevHeader" class="py-3.5 px-5 text-right hidden md:table-cell">上月金額</th>
+                <th class="py-3.5 px-5 text-right">月增減 (MoM)</th>
+              </tr>
+            </thead>
+            <tbody id="pnlTableBody" class="divide-y divide-slate-100 text-sm num"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 4：分類與警戒設定 ==================== -->
+    <section id="tab-categories" class="tab-section hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">分類與直接成本警戒設定</h2>
+          <p class="text-xs text-slate-500 mt-1">可自由增減子分類（如拆分「門市包材」與「宅配冷凍包材」），並為各項食材包材設定佔營收警戒線 (%)。</p>
+        </div>
+        <button onclick="saveCategoriesAndSync()" class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-xs transition shrink-0">
+          <i data-lucide="save" class="w-4 h-4"></i> 儲存設定並同步雲端
+        </button>
+      </div>
+
+      <div id="categorySettingsGrid" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- JS 動態渲染 -->
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 5：雲端同步與備份 ==================== -->
+    <section id="tab-cloud" class="tab-section hidden space-y-6">
+      <!-- 1. Google 試算表雲端同步設定卡片 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <i data-lucide="cloud" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">Google 試算表雲端同步設定</h2>
+              <p class="text-xs text-slate-500">資料直接寫入您自己的 Google 試算表，手機櫃檯記帳、回家電腦即看報表</p>
+            </div>
+          </div>
+          <div id="cloudPanelStatusBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 self-start sm:self-center">
+            <span class="w-2 h-2 rounded-full bg-slate-400"></span> 單機模式
+          </div>
+        </div>
+
+        <!-- 連線表單 -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Google 試算表 API 網址（結尾為 /exec）</label>
+            <input type="url" id="cloudApiUrlInput" placeholder="https://script.google.com/macros/s/....../exec"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">存取金鑰 Token（需與 Apps Script 內一致）</label>
+            <div class="relative">
+              <input type="password" id="cloudApiTokenInput" placeholder="輸入您設定的 API_TOKEN"
+                class="w-full pl-3.5 pr-11 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-emerald-500 outline-none" />
+              <button type="button" onclick="toggleTokenVisibility()" title="顯示/隱藏金鑰"
+                class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700 rounded-lg">
+                <i id="tokenEyeIcon" data-lucide="eye" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 狀態與錯誤訊息摘要 -->
+        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div class="space-y-1">
+            <div id="cloudLastSyncInfo" class="text-slate-600 font-medium">最後同步時間：尚未連線同步</div>
+            <div id="cloudLastErrorInfo" class="hidden text-rose-600 font-semibold"></div>
+          </div>
+          <div id="cloudRecordCountInfo" class="num text-slate-500 font-medium shrink-0">本機目前共 0 筆帳目</div>
+        </div>
+
+        <!-- 操作按鈕列 -->
+        <div class="flex flex-wrap gap-2.5">
+          <button onclick="testAndSaveCloudConfig()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition">
+            <i data-lucide="plug-zap" class="w-4 h-4"></i> 測試連線並儲存
+          </button>
+          <button id="pullCloudBtn" onclick="manualSyncNow()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed">
+            <i data-lucide="cloud-download" class="w-4 h-4"></i> 從雲端拉取同步
+          </button>
+          <button id="batchUploadBtn" onclick="promptBatchUploadLocal()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs sm:text-sm font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed">
+            <i data-lucide="cloud-upload" class="w-4 h-4"></i> 將本機資料整批補傳至雲端
+          </button>
+          <button id="disconnectCloudBtn" onclick="promptDisconnectCloud()" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-300 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-slate-600 text-xs sm:text-sm font-medium transition disabled:opacity-40 disabled:cursor-not-allowed">
+            <i data-lucide="unplug" class="w-4 h-4"></i> 解除雲端連線
+          </button>
+        </div>
+        <p id="batchUploadDemoNote" class="hidden text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+          目前為模擬資料模式，已鎖定「整批補傳至雲端」以免測試帳目汙染正式試算表。請先清空模擬資料並輸入正式帳目後再使用。
+        </p>
+
+        <!-- 待補傳佇列區塊（有待補傳項目時顯示） -->
+        <div id="pendingQueueCard" class="hidden rounded-2xl border border-rose-200 bg-rose-50/70 p-4 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-rose-800 font-bold text-sm">
+              <i data-lucide="alert-circle" class="w-4 h-4 text-rose-600"></i>
+              <span id="pendingQueueTitle">離線待補傳佇列（0 筆）</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="retryPendingQueueNow()" class="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition">
+                立即重試補傳全部
+              </button>
+              <button onclick="promptClearPendingQueue()" class="px-3 py-1.5 rounded-xl border border-rose-300 bg-white hover:bg-rose-100 text-rose-700 text-xs font-medium transition">
+                清除失敗佇列
+              </button>
+            </div>
+          </div>
+          <ul id="pendingQueueList" class="space-y-1.5 text-xs text-rose-900 max-h-40 overflow-y-auto"></ul>
+        </div>
+
+        <!-- 可摺疊：Google Apps Script 後端程式碼與設定提醒 -->
+        <div class="border border-slate-200 rounded-2xl overflow-hidden">
+          <button type="button" onclick="toggleGasAccordion()" class="w-full flex items-center justify-between px-4 py-3 bg-slate-50 hover:bg-slate-100 text-left transition">
+            <span class="text-xs sm:text-sm font-semibold text-slate-800 flex items-center gap-2">
+              <i data-lucide="code-2" class="w-4 h-4 text-emerald-600"></i>
+              檢視 / 複製 Google Apps Script 後端程式碼與設定提醒
+            </span>
+            <i id="gasAccordionChevron" data-lucide="chevron-down" class="w-4 h-4 text-slate-500 transition-transform"></i>
+          </button>
+          <div id="gasAccordionBody" class="hidden p-4 bg-white border-t border-slate-200 space-y-3">
+            <div class="text-xs text-slate-600 space-y-1 leading-relaxed">
+              <p><strong>1. 試算表工作表名稱：</strong>請建立 <code class="px-1.5 py-0.5 bg-slate-100 rounded">收支明細</code>（第一列標題：<code class="px-1 bg-slate-100 rounded">id, date, type, category, subCategory, amount, note, updatedAt</code>）與 <code class="px-1.5 py-0.5 bg-slate-100 rounded">系統設定</code>（A1 填 <code class="px-1 bg-slate-100 rounded">settings_json</code>）。</p>
+              <p><strong>2. 部署設定：</strong>在試算表點「擴充功能 → Apps Script」貼上程式碼並修改第一行 <code class="px-1 bg-slate-100 rounded">API_TOKEN</code>，部署為「網頁應用程式」、執行身分選「我」、誰可以存取選「所有人」，複製結尾為 <code class="px-1 bg-slate-100 rounded">/exec</code> 的網址貼到上方。</p>
+            </div>
+            <div class="flex justify-end">
+              <button type="button" onclick="copyGasCode()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i> 一鍵複製完整程式碼
+              </button>
+            </div>
+            <pre id="gasCodeBlock" class="p-3.5 rounded-xl bg-slate-900 text-slate-100 text-[11px] leading-relaxed overflow-x-auto max-h-72"></pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Excel 報表匯出與 JSON 備份還原 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <!-- Excel CSV 匯出 -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Excel 報表匯出 (CSV)</h3>
+              <p class="text-xs text-slate-500">含 UTF-8 BOM 編碼，Excel 開啟中文絕不亂碼</p>
+            </div>
+          </div>
+          <div class="space-y-3">
+            <button onclick="exportAllTransactionsCsv()" class="w-full flex items-center justify-between px-4 py-3.5 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/40 transition text-left">
+              <div>
+                <div class="text-sm font-semibold text-slate-800">匯出全部收支明細 CSV</div>
+                <div class="text-xs text-slate-500">含日期、大類、子分類、金額、備註</div>
+              </div>
+              <i data-lucide="download" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+            </button>
+            <button onclick="exportCurrentMonthPnLCsv()" class="w-full flex items-center justify-between px-4 py-3.5 rounded-xl border border-slate-200 hover:border-emerald-500 hover:bg-emerald-50/40 transition text-left">
+              <div>
+                <div class="text-sm font-semibold text-slate-800">匯出當選月份損益表 CSV</div>
+                <div class="text-xs text-slate-500">依月度損益表所選月份匯出雙層報表</div>
+              </div>
+              <i data-lucide="download" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- JSON 備份與還原 -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+              <i data-lucide="hard-drive-download" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="text-base font-bold text-slate-900">本機 JSON 完整備份與還原</h3>
+              <p class="text-xs text-slate-500">同時備份全部收支明細、自訂分類與警戒設定</p>
+            </div>
+          </div>
+          <button onclick="exportJsonBackup()" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold flex items-center justify-center gap-2 transition">
+            <i data-lucide="download" class="w-4 h-4"></i> 下載完整 JSON 備份檔
+          </button>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div class="text-xs font-semibold text-slate-700">匯入 JSON 備份還原</div>
+            <div class="flex flex-wrap items-center gap-4 text-xs text-slate-600">
+              <label class="flex items-center gap-1.5 cursor-pointer">
+                <input type="radio" name="jsonImportMode" value="merge" checked class="accent-emerald-600" />
+                合併匯入（過濾重複 ID）
+              </label>
+              <label class="flex items-center gap-1.5 cursor-pointer">
+                <input type="radio" name="jsonImportMode" value="overwrite" class="accent-rose-600" />
+                覆蓋匯入（取代本機）
+              </label>
+            </div>
+            <label id="jsonUploadCloudWrap" class="flex items-center gap-1.5 text-xs text-emerald-800 cursor-pointer">
+              <input type="checkbox" id="jsonAlsoUploadCloud" checked class="accent-emerald-600 rounded" />
+              若已連線雲端，自動將匯入的新增筆數上傳至 Google 試算表
+            </label>
+            <input type="file" id="jsonFileInput" accept=".json" onchange="handleJsonImport(event)"
+              class="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-200 file:text-xs file:font-semibold file:bg-white file:text-emerald-700 hover:file:bg-emerald-50 cursor-pointer" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 資料重置操作 -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold text-slate-900">模擬資料與本機清空</h3>
+          <p class="text-xs text-slate-500 mt-0.5">清空本機資料不會主動刪除 Google 試算表裡的舊紀錄，可放心重新同步或開始記帳。</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <button onclick="promptLoadDemoData()" class="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-medium transition">
+            重新載入 45 天模擬資料
+          </button>
+          <button onclick="promptClearAllLocal()" class="px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs sm:text-sm font-medium transition">
+            清空本機全部帳目
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== 手機版底部 5 分頁導覽 ==================== -->
+  <nav class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 flex items-center justify-around py-1.5 px-1 shadow-lg">
+    <button data-tab="dashboard" onclick="switchTab('dashboard')" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] text-slate-500">
+      <i data-lucide="layout-dashboard" class="w-5 h-5"></i><span>總覽</span>
+    </button>
+    <button data-tab="ledger" onclick="switchTab('ledger')" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] text-slate-500">
+      <i data-lucide="receipt" class="w-5 h-5"></i><span>記帳</span>
+    </button>
+    <button data-tab="pnl" onclick="switchTab('pnl')" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] text-slate-500">
+      <i data-lucide="file-spreadsheet" class="w-5 h-5"></i><span>損益</span>
+    </button>
+    <button data-tab="categories" onclick="switchTab('categories')" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] text-slate-500">
+      <i data-lucide="sliders-horizontal" class="w-5 h-5"></i><span>分類</span>
+    </button>
+    <button data-tab="cloud" onclick="switchTab('cloud')" class="mobile-nav-btn flex flex-col items-center gap-0.5 px-2 py-1 text-[11px] text-slate-500">
+      <i data-lucide="cloud" class="w-5 h-5"></i><span>雲端</span>
+    </button>
+  </nav>
+
+  <!-- ==================== 編輯帳目 Modal ==================== -->
+  <div id="editModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md shadow-xl border border-slate-200 overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <h3 class="text-base font-bold text-slate-900">編輯帳目</h3>
+        <button onclick="closeEditModal()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <form onsubmit="handleEditSubmit(event)" class="p-5 space-y-4">
+        <input type="hidden" id="editTxId" />
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">日期</label>
+            <input type="date" id="editDate" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">金額 (NT$)</label>
+            <input type="number" id="editAmount" inputmode="numeric" min="1" step="1" required class="num w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">大類</label>
+            <select id="editType" onchange="populateEditSubCats()" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="income">營業收入</option>
+              <option value="cogs">食材與包材</option>
+              <option value="opex">營業費用</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">子分類</label>
+            <select id="editSubCat" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:ring-2 focus:ring-emerald-500"></select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">備註</label>
+          <input type="text" id="editNote" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeEditModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-slate-600 text-sm font-medium hover:bg-slate-50">取消</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">儲存並同步</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 自訂雙按鈕確認 Modal（取代 confirm） ==================== -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-sm shadow-xl border border-slate-200 p-5 space-y-4">
+      <div class="flex items-start gap-3">
+        <div id="confirmIconBox" class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h3 id="confirmTitle" class="text-base font-bold text-slate-900">確認操作</h3>
+          <p id="confirmMessage" class="text-sm text-slate-600 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <div id="confirmButtonsWrap" class="flex flex-wrap justify-end gap-2 pt-2"></div>
+    </div>
+  </div>
+
+  <!-- ==================== Toast 通知容器 ==================== -->
+  <div id="toastContainer" class="fixed bottom-20 lg:bottom-6 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-sm"></div>
+
+  <script>
+    // =========================================================================
+    // 1. 常數、LocalStorage Keys 與預設設定（100% 對應 GAS 後端 Schema）
+    // =========================================================================
+    const KEYS = {
+      TRANSACTIONS: 'sfmt_transactions',
+      SETTINGS: 'sfmt_settings',
+      IS_DEMO: 'sfmt_is_demo',
+      API_URL: 'cloud_api_url',
+      API_TOKEN: 'cloud_api_token',
+      PENDING_QUEUE: 'sfmt_pending_queue',
+      LAST_SYNC: 'sfmt_last_sync'
+    };
+
+    const CATEGORY_BY_TYPE = {
+      income: '營業收入',
+      cogs: '食材與包材',
+      opex: '營業費用'
+    };
+
+    const TYPE_STYLE = {
+      income: { label: '營業收入', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', amtCls: 'text-emerald-600', sign: '+' },
+      cogs:   { label: '食材與包材', badge: 'bg-amber-50 text-amber-700 border-amber-200', amtCls: 'text-amber-600', sign: '-' },
+      opex:   { label: '營業費用', badge: 'bg-rose-50 text-rose-700 border-rose-200', amtCls: 'text-rose-600', sign: '-' }
+    };
+
+    const COGS_COLORS = [
+      '#dc2626', // 肉類 - 深紅
+      '#059669', // 蔬菜 - 翡翠綠
+      '#d97706', // 中藥材與乾貨 - 琥珀
+      '#7c3aed', // 調味其他 - 紫
+      '#0284c7', // 包材與耗材 - 藍
+      '#ea580c', '#db2777', '#0d9488', '#475569'
+    ];
+
+    const DEFAULT_SETTINGS = {
+      subCategories: {
+        income: ['門市外帶/內用', '外送平台', '冷凍包/電商', '飲品與其他'],
+        cogs: ['肉類', '蔬菜', '中藥材與乾貨', '調味其他', '包材與耗材'],
+        opex: ['店租', '水電瓦斯', '人事薪資', '外送抽成/手續費', '行銷廣告', '雜支與修繕']
+      },
+      thresholds: {
+        '肉類': 18,
+        '蔬菜': 8,
+        '中藥材與乾貨': 12,
+        '調味其他': 4,
+        '包材與耗材': 6
+      }
+    };
+
+    // 內嵌對應之完整 Google Apps Script 後端程式碼
+    const GAS_BACKEND_CODE = `// ⚠️ 請改成你自己的專屬密碼（建議英數混合 12 碼以上）
+const API_TOKEN = 'Shibu2026_SecretKey!';
+const SHEET_TX = '收支明細';
+const SHEET_SETTINGS = '系統設定';
+
+function jsonResponse(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+// 讀取雲端全部資料（開啟工具或手動同步時呼叫）
+function doGet(e) {
+  if (!e || !e.parameter || e.parameter.token !== API_TOKEN) {
+    return jsonResponse({ ok: false, error: 'Unauthorized: 金鑰錯誤' });
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const txSheet = ss.getSheetByName(SHEET_TX);
+  const setSheet = ss.getSheetByName(SHEET_SETTINGS);
+
+  const lastRow = txSheet.getLastRow();
+  let transactions = [];
+  if (lastRow >= 2) {
+    const rows = txSheet.getRange(2, 1, lastRow - 1, 8).getValues();
+    transactions = rows
+      .filter(r => r[0] !== '')
+      .map(r => ({
+        id: String(r[0]),
+        date: r[1] instanceof Date
+          ? Utilities.formatDate(r[1], Session.getScriptTimeZone(), 'yyyy-MM-dd')
+          : String(r[1]),
+        type: String(r[2]),
+        category: String(r[3]),
+        subCategory: String(r[4]),
+        amount: Number(r[5]),
+        note: String(r[6] || ''),
+        updatedAt: String(r[7] || '')
+      }));
+  }
+
+  const settingsRaw = setSheet.getRange('A2').getValue();
+  const settings = settingsRaw ? JSON.parse(settingsRaw) : null;
+
+  return jsonResponse({ ok: true, transactions, settings });
+}
+
+// 寫入、刪除或更新設定
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+
+    const body = JSON.parse(e.postData.contents);
+    if (body.token !== API_TOKEN) {
+      return jsonResponse({ ok: false, error: 'Unauthorized: 金鑰錯誤' });
+    }
+
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const txSheet = ss.getSheetByName(SHEET_TX);
+    const setSheet = ss.getSheetByName(SHEET_SETTINGS);
+    const now = new Date().toISOString();
+
+    if (body.action === 'add') {
+      const item = body.payload;
+      txSheet.appendRow([
+        item.id, item.date, item.type, item.category,
+        item.subCategory, Number(item.amount), item.note || '', now
+      ]);
+      return jsonResponse({ ok: true, id: item.id });
+    }
+
+    if (body.action === 'delete') {
+      const targetId = String(body.id);
+      const lastRow = txSheet.getLastRow();
+      if (lastRow >= 2) {
+        const ids = txSheet.getRange(2, 1, lastRow - 1, 1).getValues();
+        for (let i = ids.length - 1; i >= 0; i--) {
+          if (String(ids[i][0]) === targetId) {
+            txSheet.deleteRow(i + 2);
+            return jsonResponse({ ok: true, deletedId: targetId });
+          }
+        }
+      }
+      return jsonResponse({ ok: false, error: '找不到該筆資料 ID' });
+    }
+
+    if (body.action === 'saveSettings') {
+      setSheet.getRange('A2').setValue(JSON.stringify(body.payload));
+      return jsonResponse({ ok: true });
+    }
+
+    if (body.action === 'importBatch' && Array.isArray(body.payload) && body.payload.length > 0) {
+      const rows = body.payload.map(item => [
+        item.id, item.date, item.type, item.category,
+        item.subCategory, Number(item.amount), item.note || '', now
+      ]);
+      txSheet.getRange(txSheet.getLastRow() + 1, 1, rows.length, 8).setValues(rows);
+      return jsonResponse({ ok: true, count: rows.length });
+    }
+
+    return jsonResponse({ ok: false, error: '未知的操作指令' });
+  } catch (err) {
+    return jsonResponse({ ok: false, error: err.message });
+  } finally {
+    lock.releaseLock();
+  }
+}`;
+
+    // =========================================================================
+    // 2. 全域應用程式狀態
+    // =========================================================================
+    let transactions = [];
+    let settings = deepClone(DEFAULT_SETTINGS);
+    let isDemo = false;
+    let pendingQueue = [];
+    let lastSyncAt = null;
+    let lastSyncError = '';
+    let activeSyncCount = 0; // 追蹤進行中的 API 請求數量
+
+    let currentTab = 'dashboard';
+    let currentGranularity = 'week'; // 預設按週
+    let currentPreset = 'last45';    // 預設近 45 天
+    let selectedRatioSubCats = new Set();
+    let charts = { trend: null, ratio: null };
+    let demoBannerDismissed = false;
+
+    // =========================================================================
+    // 3. 通用工具函式
+    // =========================================================================
+    function deepClone(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function genTxId() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    }
+
+    function toDateStr(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function getTodayStr() {
+      return toDateStr(new Date());
+    }
+
+    function formatNT(val) {
+      const n = Math.round(Number(val) || 0);
+      return `${n < 0 ? '-' : ''}NT$ ${Math.abs(n).toLocaleString('zh-TW')}`;
+    }
+
+    function formatTimeHHMM(isoStr) {
+      if (!isoStr) return '';
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return '';
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function showToast(msg, variant = 'success') {
+      const box = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      const bg = variant === 'error' ? 'bg-rose-600' : variant === 'warn' ? 'bg-amber-600' : variant === 'info' ? 'bg-slate-800' : 'bg-emerald-600';
+      el.className = `${bg} text-white px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-medium transition-all duration-300 translate-y-2 opacity-0 pointer-events-auto`;
+      el.textContent = msg;
+      box.appendChild(el);
+      requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    /**
+     * 自訂確認彈窗（不使用原生 alert/confirm）
+     * @param {Object} opts - { title, message, tone: 'danger'|'warn'|'emerald', buttons: [{ label, style, onClick }] }
+     */
+    function openCustomModal({ title, message, tone = 'warn', buttons = [] }) {
+      document.getElementById('confirmTitle').textContent = title;
+      document.getElementById('confirmMessage').textContent = message;
+      const iconBox = document.getElementById('confirmIconBox');
+      if (tone === 'danger') {
+        iconBox.className = 'w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0';
+      } else if (tone === 'emerald') {
+        iconBox.className = 'w-10 h-10 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0';
+      } else {
+        iconBox.className = 'w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0';
+      }
+
+      const wrap = document.getElementById('confirmButtonsWrap');
+      wrap.innerHTML = '';
+      buttons.forEach(btn => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = btn.label;
+        const base = 'px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition ';
+        if (btn.style === 'danger') b.className = base + 'bg-rose-600 hover:bg-rose-700 text-white';
+        else if (btn.style === 'primary') b.className = base + 'bg-emerald-600 hover:bg-emerald-700 text-white';
+        else if (btn.style === 'dark') b.className = base + 'bg-slate-900 hover:bg-slate-800 text-white';
+        else b.className = base + 'border border-slate-300 text-slate-700 hover:bg-slate-50 font-medium';
+        b.onclick = () => {
+          closeCustomModal();
+          if (typeof btn.onClick === 'function') btn.onClick();
+        };
+        wrap.appendChild(b);
+      });
+
+      document.getElementById('confirmModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeCustomModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 4. LocalStorage 持久化與設定正規化
+    // =========================================================================
+    function getCloudConfig() {
+      const url = (localStorage.getItem(KEYS.API_URL) || '').trim();
+      const token = (localStorage.getItem(KEYS.API_TOKEN) || '').trim();
+      return { url, token, configured: Boolean(url && token) };
+    }
+
+    function normalizeSettings(raw) {
+      const merged = deepClone(DEFAULT_SETTINGS);
+      if (raw && raw.subCategories) {
+        ['income', 'cogs', 'opex'].forEach(t => {
+          if (Array.isArray(raw.subCategories[t]) && raw.subCategories[t].length > 0) {
+            merged.subCategories[t] = Array.from(new Set(raw.subCategories[t].map(s => String(s).trim()).filter(Boolean)));
+          }
+        });
+      }
+      if (raw && raw.thresholds && typeof raw.thresholds === 'object') {
+        merged.thresholds = { ...merged.thresholds, ...raw.thresholds };
+      }
+      return merged;
+    }
+
+    function normalizeTransaction(t) {
+      const type = ['income', 'cogs', 'opex'].includes(t.type) ? t.type : 'cogs';
+      return {
+        id: String(t.id || genTxId()),
+        date: String(t.date || getTodayStr()).slice(0, 10),
+        type,
+        category: String(t.category || CATEGORY_BY_TYPE[type]),
+        subCategory: String(t.subCategory || (settings.subCategories[type]?.[0] || '其他')),
+        amount: Math.max(0, Math.round(Number(t.amount) || 0)),
+        note: String(t.note || ''),
+        updatedAt: String(t.updatedAt || new Date().toISOString())
+      };
+    }
+
+    function saveLocalState() {
+      try {
+        localStorage.setItem(KEYS.TRANSACTIONS, JSON.stringify(transactions));
+        localStorage.setItem(KEYS.SETTINGS, JSON.stringify(settings));
+        localStorage.setItem(KEYS.IS_DEMO, isDemo ? 'true' : 'false');
+        localStorage.setItem(KEYS.PENDING_QUEUE, JSON.stringify(pendingQueue));
+        if (lastSyncAt) localStorage.setItem(KEYS.LAST_SYNC, lastSyncAt);
+        else localStorage.removeItem(KEYS.LAST_SYNC);
+      } catch (err) {
+        showToast('本機儲存空間寫入失敗，請檢查瀏覽器容量', 'error');
+      }
+      updateDemoBanner();
+      updateSyncUI();
+    }
+
+    function loadLocalState() {
+      try {
+        const rawTx = localStorage.getItem(KEYS.TRANSACTIONS);
+        const rawSet = localStorage.getItem(KEYS.SETTINGS);
+        const rawDemo = localStorage.getItem(KEYS.IS_DEMO);
+        const rawQueue = localStorage.getItem(KEYS.PENDING_QUEUE);
+        lastSyncAt = localStorage.getItem(KEYS.LAST_SYNC) || null;
+
+        if (rawSet) settings = normalizeSettings(JSON.parse(rawSet));
+        if (rawQueue) {
+          const parsedQ = JSON.parse(rawQueue);
+          pendingQueue = Array.isArray(parsedQ) ? parsedQ : [];
+        }
+
+        if (rawTx !== null) {
+          const parsedTx = JSON.parse(rawTx);
+          transactions = Array.isArray(parsedTx) ? parsedTx.map(normalizeTransaction) : [];
+          isDemo = rawDemo === 'true';
+        } else {
+          // 初次使用自動載入 45 天台灣湯品草本飲品門市模擬資料
+          generateDemoData(false);
+        }
+      } catch (e) {
+        console.error('讀取本機資料異常', e);
+        generateDemoData(false);
+      }
+      syncSelectedRatioSubCats();
+    }
+
+    function syncSelectedRatioSubCats() {
+      const allCogs = getAllCogsSubCategories();
+      if (selectedRatioSubCats.size === 0) {
+        allCogs.forEach(s => selectedRatioSubCats.add(s));
+      } else {
+        // 自動將新出現的子分類勾選進來
+        allCogs.forEach(s => {
+          if (!settings.subCategories.cogs.includes(s)) return;
+        });
+      }
+    }
+
+    // 取得所有 COGS 子分類（含設定檔與歷史帳目中出現的）
+    function getAllCogsSubCategories() {
+      const set = new Set(settings.subCategories.cogs || []);
+      transactions.forEach(t => {
+        if (t.type === 'cogs' && t.subCategory) set.add(t.subCategory);
+      });
+      return Array.from(set);
+    }
+
+    // =========================================================================
+    // 5. 45 天台灣藥膳湯品與草本飲品門市寫實模擬資料產生器
+    // =========================================================================
+    function generateDemoData(notify = true) {
+      const today = new Date();
+      const list = [];
+      const nowIso = new Date().toISOString();
+
+      for (let i = 44; i >= 0; i--) {
+        const d = new Date(today);
+        d.setDate(today.getDate() - i);
+        const dateStr = toDateStr(d);
+        const dow = d.getDay();
+        const isWeekend = dow === 0 || dow === 6;
+        const mult = isWeekend ? 1.35 : 1.0;
+
+        // 1. 營業收入：門市現場/外帶 + 外送平台 + 冷凍包電商 + 飲品
+        list.push({
+          id: genTxId(), date: dateStr, type: 'income', category: '營業收入',
+          subCategory: '門市外帶/內用',
+          amount: Math.round((8600 + Math.random() * 2800) * mult),
+          note: isWeekend ? '假日門市補湯與現場外帶日結' : '平日門市外帶日結',
+          updatedAt: nowIso
+        });
+        list.push({
+          id: genTxId(), date: dateStr, type: 'income', category: '營業收入',
+          subCategory: '外送平台',
+          amount: Math.round((3600 + Math.random() * 1900) * mult),
+          note: 'UberEats 外送日結營收',
+          updatedAt: nowIso
+        });
+        if (i % 3 === 0) {
+          list.push({
+            id: genTxId(), date: dateStr, type: 'income', category: '營業收入',
+            subCategory: '冷凍包/電商',
+            amount: Math.round(2800 + Math.random() * 2600),
+            note: '官網與蝦皮冷凍湯包宅配出貨',
+            updatedAt: nowIso
+          });
+        }
+        if (i % 2 === 0) {
+          list.push({
+            id: genTxId(), date: dateStr, type: 'income', category: '營業收入',
+            subCategory: '飲品與其他',
+            amount: Math.round((1300 + Math.random() * 750) * mult),
+            note: '1000ml 青草茶、除濕茶瓶裝銷售',
+            updatedAt: nowIso
+          });
+        }
+
+        // 2. 直接成本 COGS：高頻採買肉類與蔬菜（刻意讓近 12 天肉價略升，展現警戒與折線圖變化）
+        const meatSurge = i < 12 ? 1.24 : 1.0;
+        list.push({
+          id: genTxId(), date: dateStr, type: 'cogs', category: '食材與包材',
+          subCategory: '肉類',
+          amount: Math.round((2300 + Math.random() * 750) * mult * meatSurge),
+          note: isWeekend ? '溫體仿土雞腿與排骨進貨' : '當日生鮮雞肉與豬腱採買',
+          updatedAt: nowIso
+        });
+        if (i % 2 === 0 || isWeekend) {
+          list.push({
+            id: genTxId(), date: dateStr, type: 'cogs', category: '食材與包材',
+            subCategory: '蔬菜',
+            amount: Math.round((1250 + Math.random() * 500) * mult),
+            note: '早市高麗菜、杏鮑菇、紅白蘿蔔與時蔬',
+            updatedAt: nowIso
+          });
+        }
+        // 大宗週期採買：中藥材與乾貨（每 11 天）
+        if (i % 11 === 4) {
+          list.push({
+            id: genTxId(), date: dateStr, type: 'cogs', category: '食材與包材',
+            subCategory: '中藥材與乾貨',
+            amount: Math.round(16800 + Math.random() * 3200),
+            note: '大宗進貨：當歸、黃耆、熟地、狗尾草、紅棗與枸杞',
+            updatedAt: nowIso
+          });
+        }
+        // 調味其他（每 5 天）
+        if (i % 5 === 1) {
+          list.push({
+            id: genTxId(), date: dateStr, type: 'cogs', category: '食材與包材',
+            subCategory: '調味其他',
+            amount: Math.round(2100 + Math.random() * 800),
+            note: '純米酒、黑麻油、嚴選黑糖與冬瓜磚',
+            updatedAt: nowIso
+          });
+        }
+        // 大宗週期採買：包材與耗材（每 13 天）
+        if (i % 13 === 2) {
+          list.push({
+            id: genTxId(), date: dateStr, type: 'cogs', category: '食材與包材',
+            subCategory: '包材與耗材',
+            amount: Math.round(11500 + Math.random() * 2400),
+            note: '1200cc JB 圓碗、防漏蓋、冷凍真空袋與 1000ml 飲料瓶',
+            updatedAt: nowIso
+          });
+        }
+
+        // 3. 營業費用 OPEX：每月固定支出
+        const dom = d.getDate();
+        if (dom === 1) {
+          list.push({ id: genTxId(), date: dateStr, type: 'opex', category: '營業費用', subCategory: '店租', amount: 36000, note: '門市月租金', updatedAt: nowIso });
+        }
+        if (dom === 5) {
+          list.push({ id: genTxId(), date: dateStr, type: 'opex', category: '營業費用', subCategory: '人事薪資', amount: 58000, note: '門市計時與內場助手薪資', updatedAt: nowIso });
+        }
+        if (dom === 15) {
+          list.push({ id: genTxId(), date: dateStr, type: 'opex', category: '營業費用', subCategory: '水電瓦斯', amount: 11200, note: '熬湯桶裝瓦斯與營業電費', updatedAt: nowIso });
+          list.push({ id: genTxId(), date: dateStr, type: 'opex', category: '營業費用', subCategory: '行銷廣告', amount: 4500, note: 'Google Ads 關鍵字與社群推廣', updatedAt: nowIso });
+        }
+        if (dom === 25) {
+          list.push({ id: genTxId(), date: dateStr, type: 'opex', category: '營業費用', subCategory: '外送抽成/手續費', amount: 26500, note: '外送平台抽成與冷凍宅配運費', updatedAt: nowIso });
+        }
+      }
+
+      transactions = list;
+      settings = deepClone(DEFAULT_SETTINGS);
+      isDemo = true;
+      demoBannerDismissed = false;
+      selectedRatioSubCats = new Set(settings.subCategories.cogs);
+      saveLocalState();
+      refreshAllViews();
+      if (notify) showToast('已載入近 45 天模擬資料（不會上傳至雲端）', 'info');
+    }
+
+    // =========================================================================
+    // 6. Google Sheets 雲端同步引擎（CORS 安全、樂觀更新、離線待補傳佇列）
+    // =========================================================================
+    /**
+     * 核心 API 呼叫：POST 強制使用 text/plain;charset=utf-8 避免 GAS CORS 預檢失敗
+     */
+    async function cloudFetch(method, bodyObj = null, overrideConfig = null) {
+      const cfg = overrideConfig || getCloudConfig();
+      if (!cfg.url || !cfg.token) {
+        return { ok: false, error: '尚未設定雲端 API 網址或金鑰' };
+      }
+
+      try {
+        if (method === 'GET') {
+          const sep = cfg.url.includes('?') ? '&' : '?';
+          const res = await fetch(`${cfg.url}${sep}token=${encodeURIComponent(cfg.token)}`, {
+            method: 'GET',
+            redirect: 'follow'
+          });
+          if (!res.ok) throw new Error(`HTTP 錯誤 (${res.status})`);
+          const data = await res.json();
+          return data;
+        }
+
+        // POST：關鍵 text/plain;charset=utf-8 避開 Preflight OPTIONS
+        const res = await fetch(cfg.url, {
+          method: 'POST',
+          redirect: 'follow',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ ...bodyObj, token: cfg.token })
+        });
+        if (!res.ok) throw new Error(`HTTP 錯誤 (${res.status})`);
+        const data = await res.json();
+        return data;
+      } catch (err) {
+        return { ok: false, error: err?.message || '無法連線至 Google Apps Script，請檢查網路或部署網址' };
+      }
+    }
+
+    function beginSyncActivity() {
+      activeSyncCount++;
+      updateSyncUI();
+    }
+
+    function endSyncActivity() {
+      activeSyncCount = Math.max(0, activeSyncCount - 1);
+      updateSyncUI();
+    }
+
+    /**
+     * 依目前狀態更新頂部燈號膠囊、手動刷新鈕與雲端面板資訊
+     */
+    function updateSyncUI() {
+      const cfg = getCloudConfig();
+      const pill = document.getElementById('syncStatusPill');
+      const dot = document.getElementById('syncStatusDot');
+      const text = document.getElementById('syncStatusText');
+      const manualBtn = document.getElementById('headerManualSyncBtn');
+      const manualIcon = document.getElementById('headerManualSyncIcon');
+
+      const panelBadge = document.getElementById('cloudPanelStatusBadge');
+      const lastSyncEl = document.getElementById('cloudLastSyncInfo');
+      const lastErrEl = document.getElementById('cloudLastErrorInfo');
+      const countEl = document.getElementById('cloudRecordCountInfo');
+      const pullBtn = document.getElementById('pullCloudBtn');
+      const batchBtn = document.getElementById('batchUploadBtn');
+      const disconnectBtn = document.getElementById('disconnectCloudBtn');
+      const demoNote = document.getElementById('batchUploadDemoNote');
+      const jsonCloudWrap = document.getElementById('jsonUploadCloudWrap');
+
+      if (countEl) {
+        countEl.textContent = `本機目前共 ${transactions.length} 筆帳目${isDemo ? '（模擬模式）' : ''}`;
+      }
+
+      // 狀態決定邏輯
+      let mode = 'offline';
+      if (cfg.configured) {
+        if (activeSyncCount > 0) mode = 'syncing';
+        else if (pendingQueue.length > 0 || lastSyncError) mode = 'error';
+        else mode = 'synced';
+      }
+
+      if (mode === 'offline') {
+        pill.className = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer bg-slate-100 text-slate-600 border-slate-200 hover:bg-slate-200/70';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-slate-400 shrink-0';
+        text.textContent = '單機模式';
+        manualBtn.classList.add('hidden');
+        panelBadge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 self-start sm:self-center';
+        panelBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-slate-400"></span> 單機模式（未連線）';
+      } else if (mode === 'syncing') {
+        pill.className = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer bg-amber-50 text-amber-800 border-amber-300';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse shrink-0';
+        text.textContent = '同步中...';
+        manualBtn.classList.remove('hidden');
+        manualIcon.classList.add('spin-anim');
+        panelBadge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 self-start sm:self-center';
+        panelBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span> 雲端同步中...';
+      } else if (mode === 'error') {
+        pill.className = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer bg-rose-50 text-rose-700 border-rose-300 hover:bg-rose-100';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-rose-600 shrink-0';
+        text.textContent = pendingQueue.length > 0 ? `待補傳 ${pendingQueue.length} 筆` : '同步失敗';
+        manualBtn.classList.remove('hidden');
+        manualIcon.classList.remove('spin-anim');
+        panelBadge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200 self-start sm:self-center';
+        panelBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-600"></span> ${pendingQueue.length > 0 ? `待補傳 ${pendingQueue.length} 筆` : '上次同步失敗'}`;
+      } else {
+        const hhmm = formatTimeHHMM(lastSyncAt);
+        pill.className = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100';
+        dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0';
+        text.textContent = hhmm ? `已同步 ${hhmm}` : '已與雲端同步';
+        manualBtn.classList.remove('hidden');
+        manualIcon.classList.remove('spin-anim');
+        panelBadge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 self-start sm:self-center';
+        panelBadge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> 已與雲端同步${hhmm ? '（' + hhmm + '）' : ''}`;
+      }
+
+      if (lastSyncEl) {
+        lastSyncEl.textContent = lastSyncAt
+          ? `最後同步時間：${new Date(lastSyncAt).toLocaleString('zh-TW')}`
+          : (cfg.configured ? '最後同步時間：尚未完成同步' : '最後同步時間：單機模式（尚未設定雲端）');
+      }
+      if (lastErrEl) {
+        if (lastSyncError) {
+          lastErrEl.textContent = `最近錯誤：${lastSyncError}`;
+          lastErrEl.classList.remove('hidden');
+        } else {
+          lastErrEl.classList.add('hidden');
+        }
+      }
+
+      // 按鈕啟用狀態
+      if (pullBtn) pullBtn.disabled = !cfg.configured || activeSyncCount > 0;
+      if (disconnectBtn) disconnectBtn.disabled = !cfg.configured;
+      if (batchBtn) batchBtn.disabled = !cfg.configured || isDemo || transactions.length === 0 || activeSyncCount > 0;
+      if (demoNote) demoNote.classList.toggle('hidden', !(cfg.configured && isDemo));
+      if (jsonCloudWrap) jsonCloudWrap.classList.toggle('hidden', !cfg.configured);
+
+      renderPendingQueueCard();
+    }
+
+    function renderPendingQueueCard() {
+      const card = document.getElementById('pendingQueueCard');
+      const title = document.getElementById('pendingQueueTitle');
+      const listEl = document.getElementById('pendingQueueList');
+      if (!card) return;
+
+      if (pendingQueue.length === 0) {
+        card.classList.add('hidden');
+        return;
+      }
+      card.classList.remove('hidden');
+      title.textContent = `離線待補傳佇列（共 ${pendingQueue.length} 筆尚未寫入試算表）`;
+      listEl.innerHTML = pendingQueue.map((item, idx) => `
+        <li class="flex items-center justify-between gap-2 bg-white/80 px-3 py-2 rounded-xl border border-rose-200">
+          <span class="truncate"><strong>#${idx + 1}</strong> ${escapeHtml(item.label || item.body?.action || '同步操作')}</span>
+          <span class="text-[11px] text-rose-500 shrink-0">${formatTimeHHMM(item.createdAt)}</span>
+        </li>
+      `).join('');
+    }
+
+    /**
+     * 點擊頂部狀態燈號：若同步失敗或有待補傳則立即重試並切換至雲端面板；否則切換至雲端面板
+     */
+    function handleStatusPillClick() {
+      const cfg = getCloudConfig();
+      if (cfg.configured && (pendingQueue.length > 0 || lastSyncError)) {
+        switchTab('cloud');
+        retryPendingQueueNow();
+      } else {
+        switchTab('cloud');
+      }
+    }
+
+    /**
+     * 將一個或多個雲端寫入動作加入執行管線（樂觀更新後於背景送出，失敗自動排入待補傳佇列）
+     */
+    async function dispatchCloudOperations(ops) {
+      const cfg = getCloudConfig();
+      if (!cfg.configured || isDemo) return;
+
+      const queueItems = ops.map(op => ({
+        qid: genTxId(),
+        body: op.body,
+        label: op.label,
+        createdAt: new Date().toISOString()
+      }));
+
+      // 若目前已有待補傳項目，直接接在尾端以保證嚴格順序，再一併沖刷
+      pendingQueue.push(...queueItems);
+      saveLocalState();
+      await flushPendingQueue({ silentSuccess: true });
+    }
+
+    /**
+     * 依序沖刷離線待補傳佇列（FIFO），任何一筆失敗即停住保留順序
+     */
+    async function flushPendingQueue({ silentSuccess = false } = {}) {
+      const cfg = getCloudConfig();
+      if (!cfg.configured || pendingQueue.length === 0) return true;
+
+      beginSyncActivity();
+      let allSucceeded = true;
+      let processedCount = 0;
+
+      try {
+        while (pendingQueue.length > 0) {
+          const head = pendingQueue[0];
+          const res = await cloudFetch('POST', head.body);
+          if (res && res.ok) {
+            pendingQueue.shift();
+            processedCount++;
+            lastSyncError = '';
+            lastSyncAt = new Date().toISOString();
+            saveLocalState();
+          } else {
+            // 若是 delete 找不到 ID，視為雲端已無該筆（避免卡死佇列）
+            if (head.body?.action === 'delete' && String(res?.error || '').includes('找不到該筆資料')) {
+              pendingQueue.shift();
+              processedCount++;
+              saveLocalState();
+              continue;
+            }
+            allSucceeded = false;
+            lastSyncError = res?.error || '雲端寫入失敗';
+            saveLocalState();
+            break;
+          }
+        }
+      } finally {
+        endSyncActivity();
+      }
+
+      if (allSucceeded && processedCount > 0 && !silentSuccess) {
+        showToast(`已成功補傳 ${processedCount} 筆操作至 Google 試算表`);
+      } else if (!allSucceeded) {
+        showToast(`雲端同步失敗（待補傳 ${pendingQueue.length} 筆）：${lastSyncError}`, 'error');
+      }
+      return allSucceeded;
+    }
+
+    /**
+     * 從雲端拉取最新資料（嚴格保護：若有未送出的待補傳佇列，必須先補傳完成才拉取，絕不覆蓋未送出資料）
+     */
+    async function pullFromCloud({ silent = false, autoExitDemo = true } = {}) {
+      const cfg = getCloudConfig();
+      if (!cfg.configured) return false;
+
+      // 先清光待補傳佇列
+      if (pendingQueue.length > 0) {
+        const flushed = await flushPendingQueue({ silentSuccess: true });
+        if (!flushed) {
+          if (!silent) showToast('尚有本機待補傳資料未能上傳，為避免覆蓋已暫停拉取', 'warn');
+          return false;
+        }
+      }
+
+      beginSyncActivity();
+      try {
+        const res = await cloudFetch('GET');
+        if (!res || !res.ok) {
+          lastSyncError = res?.error || '無法讀取雲端試算表';
+          updateSyncUI();
+          if (!silent) showToast(`雲端拉取失敗：${lastSyncError}`, 'error');
+          return false;
+        }
+
+        const cloudTx = Array.isArray(res.transactions) ? res.transactions.map(normalizeTransaction) : [];
+        const cloudSet = res.settings ? normalizeSettings(res.settings) : null;
+
+        if (cloudSet) {
+          settings = cloudSet;
+        }
+
+        // 若雲端有帳目，寫入本機並自動離開模擬模式；若雲端是空的且目前不是模擬模式，也同步為空（但若是首次連線且目前是模擬資料，保持不清空除非明確清空）
+        if (cloudTx.length > 0) {
+          transactions = cloudTx;
+          if (autoExitDemo) isDemo = false;
+        } else if (!isDemo) {
+          transactions = [];
+        }
+
+        lastSyncError = '';
+        lastSyncAt = new Date().toISOString();
+        syncSelectedRatioSubCats();
+        saveLocalState();
+        refreshAllViews();
+        if (!silent) {
+          showToast(cloudTx.length > 0 ? `已從雲端同步 ${cloudTx.length} 筆最新帳目` : '雲端連線正常（試算表目前尚無帳目）');
+        }
+        return true;
+      } finally {
+        endSyncActivity();
+      }
+    }
+
+    async function manualSyncNow() {
+      const cfg = getCloudConfig();
+      if (!cfg.configured) {
+        showToast('請先設定 Google 試算表 API 網址與存取金鑰', 'warn');
+        switchTab('cloud');
+        return;
+      }
+      await pullFromCloud({ silent: false });
+    }
+
+    async function retryPendingQueueNow() {
+      const ok = await flushPendingQueue({ silentSuccess: false });
+      if (ok && pendingQueue.length === 0) {
+        await pullFromCloud({ silent: true });
+      }
+    }
+
+    function promptClearPendingQueue() {
+      openCustomModal({
+        title: '清除離線待補傳佇列',
+        message: `確定要清除這 ${pendingQueue.length} 筆待補傳項目嗎？本機帳目仍會保留，但這些變更將不會自動補寫入 Google 試算表。`,
+        tone: 'danger',
+        buttons: [
+          { label: '取消', style: 'cancel' },
+          {
+            label: '確定清除',
+            style: 'danger',
+            onClick: () => {
+              pendingQueue = [];
+              lastSyncError = '';
+              saveLocalState();
+              showToast('已清除待補傳佇列', 'info');
+            }
+          }
+        ]
+      });
+    }
+
+    /**
+     * 測試連線並儲存雲端憑證
+     */
+    async function testAndSaveCloudConfig() {
+      const url = document.getElementById('cloudApiUrlInput').value.trim();
+      const token = document.getElementById('cloudApiTokenInput').value.trim();
+
+      if (!url || !token) {
+        showToast('請完整填寫 API 網址與存取金鑰 Token', 'error');
+        return;
+      }
+      if (!url.startsWith('https://')) {
+        showToast('API 網址需為 https:// 開頭的 Apps Script 網頁應用程式網址', 'error');
+        return;
+      }
+
+      beginSyncActivity();
+      let res;
+      try {
+        res = await cloudFetch('GET', null, { url, token });
+      } finally {
+        endSyncActivity();
+      }
+
+      if (!res || !res.ok) {
+        lastSyncError = res?.error || '連線測試失敗，請確認網址結尾為 /exec 且金鑰正確';
+        updateSyncUI();
+        showToast(`連線測試失敗：${lastSyncError}`, 'error');
+        return;
+      }
+
+      // 驗證通過，寫入設定
+      localStorage.setItem(KEYS.API_URL, url);
+      localStorage.setItem(KEYS.API_TOKEN, token);
+      lastSyncError = '';
+      lastSyncAt = new Date().toISOString();
+
+      const cloudTx = Array.isArray(res.transactions) ? res.transactions.map(normalizeTransaction) : [];
+      if (res.settings) settings = normalizeSettings(res.settings);
+
+      // 智慧處理本機與雲端初始狀態
+      if (cloudTx.length > 0 && (isDemo || transactions.length === 0)) {
+        transactions = cloudTx;
+        isDemo = false;
+        syncSelectedRatioSubCats();
+        saveLocalState();
+        refreshAllViews();
+        showToast(`連線成功！已自動載入雲端 ${cloudTx.length} 筆正式帳目`);
+      } else if (cloudTx.length === 0 && !isDemo && transactions.length > 0) {
+        saveLocalState();
+        showToast(`連線成功！試算表目前是空的，您可點擊「將本機資料整批補傳至雲端」上傳現有 ${transactions.length} 筆帳目`);
+      } else if (cloudTx.length > 0 && !isDemo && transactions.length > 0) {
+        // 兩邊都有正式資料：以 ID 合併避免覆蓋掉任何一邊
+        const map = new Map();
+        transactions.forEach(t => map.set(t.id, t));
+        cloudTx.forEach(t => map.set(t.id, t));
+        transactions = Array.from(map.values());
+        syncSelectedRatioSubCats();
+        saveLocalState();
+        refreshAllViews();
+        showToast(`連線成功！已與雲端資料合併（共 ${transactions.length} 筆）`);
+      } else {
+        saveLocalState();
+        showToast('連線測試成功並已儲存設定！清空模擬資料後即可開始雲端同步記帳');
+      }
+    }
+
+    function promptBatchUploadLocal() {
+      const cfg = getCloudConfig();
+      if (!cfg.configured) return;
+      if (isDemo) {
+        showToast('目前為模擬資料模式，已防止誤上傳至試算表', 'warn');
+        return;
+      }
+      if (transactions.length === 0) {
+        showToast('本機目前沒有可上傳的帳目', 'info');
+        return;
+      }
+
+      openCustomModal({
+        title: '將本機資料整批補傳至雲端',
+        message: `即將把本機目前的 ${transactions.length} 筆帳目與分類設定上傳至 Google 試算表。系統會先比對雲端現有 ID，僅上傳試算表尚未存在的筆數以避免重複，確定執行嗎？`,
+        tone: 'emerald',
+        buttons: [
+          { label: '取消', style: 'cancel' },
+          {
+            label: '開始比對並補傳',
+            style: 'primary',
+            onClick: () => executeBatchUploadLocal()
+          }
+        ]
+      });
+    }
+
+    async function executeBatchUploadLocal() {
+      beginSyncActivity();
+      try {
+        // 先查詢雲端已有 ID，避免重複寫入
+        const getRes = await cloudFetch('GET');
+        if (!getRes || !getRes.ok) {
+          lastSyncError = getRes?.error || '無法讀取雲端現有資料';
+          showToast(`補傳中止：${lastSyncError}`, 'error');
+          return;
+        }
+        const existingIds = new Set((getRes.transactions || []).map(t => String(t.id)));
+        const toUpload = transactions.filter(t => !existingIds.has(String(t.id)));
+
+        if (toUpload.length > 0) {
+          const postRes = await cloudFetch('POST', { action: 'importBatch', payload: toUpload });
+          if (!postRes || !postRes.ok) {
+            lastSyncError = postRes?.error || '整批上傳失敗';
+            showToast(`整批補傳失敗：${lastSyncError}`, 'error');
+            return;
+          }
+        }
+
+        // 順便同步分類設定
+        await cloudFetch('POST', { action: 'saveSettings', payload: settings });
+        lastSyncError = '';
+        lastSyncAt = new Date().toISOString();
+        saveLocalState();
+        showToast(toUpload.length > 0 ? `已成功補傳 ${toUpload.length} 筆帳目與設定至雲端` : '本機所有帳目皆已存在於雲端，設定已同步');
+      } finally {
+        endSyncActivity();
+      }
+    }
+
+    function promptDisconnectCloud() {
+      openCustomModal({
+        title: '解除雲端連線',
+        message: '解除後將清除此裝置儲存的 API 網址與存取金鑰，並切回「單機模式」。您的 Google 試算表與本機帳目皆不會被刪除。',
+        tone: 'warn',
+        buttons: [
+          { label: '取消', style: 'cancel' },
+          {
+            label: '確認解除',
+            style: 'danger',
+            onClick: () => {
+              localStorage.removeItem(KEYS.API_URL);
+              localStorage.removeItem(KEYS.API_TOKEN);
+              localStorage.removeItem(KEYS.LAST_SYNC);
+              pendingQueue = [];
+              lastSyncAt = null;
+              lastSyncError = '';
+              document.getElementById('cloudApiUrlInput').value = '';
+              document.getElementById('cloudApiTokenInput').value = '';
+              saveLocalState();
+              showToast('已解除雲端連線，切回單機模式', 'info');
+            }
+          }
+        ]
+      });
+    }
+
+    function toggleTokenVisibility() {
+      const input = document.getElementById('cloudApiTokenInput');
+      const icon = document.getElementById('tokenEyeIcon');
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.setAttribute('data-lucide', 'eye-off');
+      } else {
+        input.type = 'password';
+        icon.setAttribute('data-lucide', 'eye');
+      }
+      lucide.createIcons();
+    }
+
+    function toggleGasAccordion() {
+      const body = document.getElementById('gasAccordionBody');
+      const chev = document.getElementById('gasAccordionChevron');
+      const isHidden = body.classList.contains('hidden');
+      body.classList.toggle('hidden', !isHidden);
+      chev.style.transform = isHidden ? 'rotate(180deg)' : 'rotate(0deg)';
+    }
+
+    function copyGasCode() {
+      const textarea = document.createElement('textarea');
+      textarea.value = GAS_BACKEND_CODE;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.focus();
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast('已複製 Google Apps Script 後端程式碼');
+      } catch (e) {
+        showToast('複製失敗，請手動全選程式碼區塊複製', 'error');
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
+
+    // =========================================================================
+    // 7. 分頁切換、橫幅與儀表板控制
+    // =========================================================================
+    function updateDemoBanner() {
+      const banner = document.getElementById('demoBanner');
+      if (isDemo && !demoBannerDismissed) banner.classList.remove('hidden');
+      else banner.classList.add('hidden');
+    }
+
+    function dismissDemoBanner() {
+      demoBannerDismissed = true;
+      updateDemoBanner();
+    }
+
+    function promptClearDemoData() {
+      openCustomModal({
+        title: '清空模擬資料，開始正式記帳',
+        message: '確定要清空目前的 45 天模擬資料嗎？清空後系統將切換為正式記帳模式（若已連線 Google 試算表，之後每一筆帳目都會自動同步至雲端）。',
+        tone: 'emerald',
+        buttons: [
+          { label: '先保留體驗', style: 'cancel' },
+          {
+            label: '清空並開始記帳',
+            style: 'primary',
+            onClick: () => {
+              transactions = [];
+              isDemo = false;
+              saveLocalState();
+              refreshAllViews();
+              showToast('已清空模擬資料，可以開始正式記帳！');
+              if (getCloudConfig().configured) {
+                pullFromCloud({ silent: true });
+              }
+            }
+          }
+        ]
+      });
+    }
+
+    function promptLoadDemoData() {
+      openCustomModal({
+        title: '重新載入 45 天模擬資料',
+        message: '這會覆蓋您本機目前的帳目為 45 天模擬範例（不會影響 Google 試算表，也不會自動上傳）。建議先匯出 JSON 備份再執行。',
+        tone: 'warn',
+        buttons: [
+          { label: '取消', style: 'cancel' },
+          {
+            label: '確定載入模擬資料',
+            style: 'dark',
+            onClick: () => generateDemoData(true)
+          }
+        ]
+      });
+    }
+
+    function promptClearAllLocal() {
+      openCustomModal({
+        title: '清空本機全部帳目',
+        message: '確定要清空本機所有收支明細嗎？此操作僅影響這台裝置的瀏覽器快取，不會刪除 Google 試算表裡的資料。',
+        tone: 'danger',
+        buttons: [
+          { label: '取消', style: 'cancel' },
+          {
+            label: '確定清空本機',
+            style: 'danger',
+            onClick: () => {
+              transactions = [];
+              isDemo = false;
+              pendingQueue = [];
+              saveLocalState();
+              refreshAllViews();
+              showToast('已清空本機所有帳目', 'info');
+            }
+          }
+        ]
+      });
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+      const target = document.getElementById(`tab-${tab}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab').forEach(b => b.classList.toggle('tab-btn-active', b.dataset.tab === tab));
+      document.querySelectorAll('.mobile-nav-btn').forEach(b => b.classList.toggle('mobile-nav-active', b.dataset.tab === tab));
+
+      if (tab === 'dashboard') renderDashboard();
+      if (tab === 'ledger') renderLedger();
+      if (tab === 'pnl') renderPnL();
+      if (tab === 'categories') renderCategorySettings();
+      if (tab === 'cloud') updateSyncUI();
+    }
+
+    function setGranularity(g) {
+      currentGranularity = g;
+      document.querySelectorAll('.gran-btn').forEach(b => {
+        b.className = b.dataset.gran === g
+          ? 'gran-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-white text-emerald-700 shadow-xs transition'
+          : 'gran-btn px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition';
+      });
+      document.getElementById('dailyTipBanner').classList.toggle('hidden', g !== 'day');
+      renderDashboard();
+    }
+
+    function setDatePreset(preset) {
+      currentPreset = preset;
+      document.querySelectorAll('.preset-btn').forEach(b => {
+        b.className = b.dataset.preset === preset
+          ? 'preset-btn px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white shadow-xs transition'
+          : 'preset-btn px-2.5 py-1.5 rounded-xl text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+      });
+      renderDashboard();
+    }
+
+    function getPresetDateRange() {
+      const now = new Date();
+      let start = null, end = null;
+      if (currentPreset === 'last14') {
+        end = toDateStr(now);
+        const s = new Date(now); s.setDate(now.getDate() - 13);
+        start = toDateStr(s);
+      } else if (currentPreset === 'last30') {
+        end = toDateStr(now);
+        const s = new Date(now); s.setDate(now.getDate() - 29);
+        start = toDateStr(s);
+      } else if (currentPreset === 'last45') {
+        end = toDateStr(now);
+        const s = new Date(now); s.setDate(now.getDate() - 44);
+        start = toDateStr(s);
+      } else if (currentPreset === 'thisMonth') {
+        start = toDateStr(new Date(now.getFullYear(), now.getMonth(), 1));
+        end = toDateStr(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+      } else if (currentPreset === 'lastMonth') {
+        start = toDateStr(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+        end = toDateStr(new Date(now.getFullYear(), now.getMonth(), 0));
+      }
+      return { start, end };
+    }
+
+    function getBucketKey(dateStr, gran) {
+      if (gran === 'month') return dateStr.slice(0, 7);
+      if (gran === 'day') return dateStr;
+      // 週：歸類至該週週一
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const day = dt.getDay();
+      const diff = day === 0 ? -6 : 1 - day;
+      dt.setDate(dt.getDate() + diff);
+      return toDateStr(dt);
+    }
+
+    function formatBucketLabel(key, gran) {
+      if (gran === 'month') return key;
+      if (gran === 'day') return key.slice(5);
+      return `${key.slice(5)}週`;
+    }
+
+    // =========================================================================
+    // 8. 分頁 1：總覽儀表板渲染
+    // =========================================================================
+    function renderDashboard() {
+      const { start, end } = getPresetDateRange();
+      const txs = transactions.filter(t => (!start || t.date >= start) && (!end || t.date <= end));
+
+      let totalRev = 0, totalCogs = 0, totalOpex = 0;
+      const cogsBySub = {};
+
+      txs.forEach(t => {
+        const amt = Number(t.amount) || 0;
+        if (t.type === 'income') totalRev += amt;
+        else if (t.type === 'cogs') {
+          totalCogs += amt;
+          cogsBySub[t.subCategory] = (cogsBySub[t.subCategory] || 0) + amt;
+        } else if (t.type === 'opex') totalOpex += amt;
+      });
+
+      const grossProfit = totalRev - totalCogs;
+      const netProfit = grossProfit - totalOpex;
+      const cogsPct = totalRev > 0 ? (totalCogs / totalRev) * 100 : 0;
+      const grossMargin = totalRev > 0 ? (grossProfit / totalRev) * 100 : 0;
+      const opexPct = totalRev > 0 ? (totalOpex / totalRev) * 100 : 0;
+      const netMargin = totalRev > 0 ? (netProfit / totalRev) * 100 : 0;
+
+      const uniqueDays = new Set(txs.map(t => t.date)).size || 1;
+      document.getElementById('kpiRevenue').textContent = formatNT(totalRev);
+      document.getElementById('kpiRevSub').textContent = `有帳日均 ${formatNT(totalRev / uniqueDays)}（共 ${uniqueDays} 天）`;
+
+      document.getElementById('kpiCogs').textContent = formatNT(totalCogs);
+      document.getElementById('kpiCogsPct').textContent = `佔營收 ${cogsPct.toFixed(1)}%`;
+      document.getElementById('kpiGrossMargin').textContent = `毛利率 ${grossMargin.toFixed(1)}%`;
+
+      document.getElementById('kpiOpex').textContent = formatNT(totalOpex);
+      document.getElementById('kpiOpexPct').textContent = `${opexPct.toFixed(1)}%`;
+
+      const netEl = document.getElementById('kpiNetProfit');
+      const netBadge = document.getElementById('kpiNetMargin');
+      netEl.textContent = formatNT(netProfit);
+      document.getElementById('kpiGrossSub').textContent = `毛利 ${formatNT(grossProfit)}`;
+      if (netProfit >= 0) {
+        netEl.className = 'num mt-3 text-2xl font-bold text-emerald-600';
+        netBadge.className = 'num font-semibold px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700';
+      } else {
+        netEl.className = 'num mt-3 text-2xl font-bold text-rose-600';
+        netBadge.className = 'num font-semibold px-2 py-0.5 rounded-lg bg-rose-50 text-rose-700';
+      }
+      netBadge.textContent = `淨利率 ${netMargin.toFixed(1)}%`;
+
+      // 渲染細分食材與包材佔營收比監控卡片
+      const cogsSubs = getAllCogsSubCategories();
+      const monitorGrid = document.getElementById('cogsMonitorGrid');
+      monitorGrid.innerHTML = cogsSubs.map((sub, idx) => {
+        const amt = cogsBySub[sub] || 0;
+        const pct = totalRev > 0 ? (amt / totalRev) * 100 : 0;
+        const thresh = Number(settings.thresholds?.[sub]) || 0;
+        const isOver = thresh > 0 && pct > thresh;
+        const barWidth = thresh > 0 ? Math.min(100, (pct / thresh) * 100) : Math.min(100, pct * 3);
+        const color = COGS_COLORS[idx % COGS_COLORS.length];
+
+        return `
+          <div class="rounded-2xl p-4 border transition shadow-xs ${isOver ? 'bg-rose-50/70 border-rose-300 ring-1 ring-rose-200' : 'bg-white border-slate-200'}">
+            <div class="flex items-center justify-between gap-1.5">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${color}"></span>
+                <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(sub)}</span>
+              </div>
+              ${isOver ? '<span class="px-1.5 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-bold shrink-0">超標</span>' : ''}
+            </div>
+            <div class="mt-2.5 flex items-baseline justify-between gap-1">
+              <span class="num text-xl font-bold ${isOver ? 'text-rose-700' : 'text-slate-900'}">${pct.toFixed(1)}%</span>
+              <span class="num text-[11px] text-slate-500">${thresh > 0 ? `警戒線 ${thresh}%` : '未設警戒'}</span>
+            </div>
+            <div class="mt-2 h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full rounded-full transition-all" style="width:${barWidth.toFixed(0)}%; background:${isOver ? '#dc2626' : color}"></div>
+            </div>
+            <div class="num mt-2 text-xs font-medium text-slate-600">${formatNT(amt)}</div>
+          </div>
+        `;
+      }).join('');
+
+      renderDashboardCharts(txs, cogsSubs);
+    }
+
+    function renderDashboardCharts(txs, cogsSubs) {
+      const buckets = {};
+      txs.forEach(t => {
+        const key = getBucketKey(t.date, currentGranularity);
+        if (!buckets[key]) buckets[key] = { rev: 0, cogs: 0, opex: 0, cogsSub: {} };
+        const amt = Number(t.amount) || 0;
+        if (t.type === 'income') buckets[key].rev += amt;
+        else if (t.type === 'cogs') {
+          buckets[key].cogs += amt;
+          buckets[key].cogsSub[t.subCategory] = (buckets[key].cogsSub[t.subCategory] || 0) + amt;
+        } else if (t.type === 'opex') buckets[key].opex += amt;
+      });
+
+      const keys = Object.keys(buckets).sort();
+      const labels = keys.map(k => formatBucketLabel(k, currentGranularity));
+      const granLabel = currentGranularity === 'day' ? '按日' : currentGranularity === 'week' ? '按週' : '按月';
+      document.getElementById('chart1Subtitle').textContent = `統計粒度：${granLabel}｜長條為總營收與直接成本，折線為淨利`;
+
+      // 圖表 1：營收、直接成本與淨利組合圖
+      if (charts.trend) charts.trend.destroy();
+      charts.trend = new Chart(document.getElementById('mainTrendChart'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              type: 'bar',
+              label: '總營收',
+              data: keys.map(k => buckets[k].rev),
+              backgroundColor: 'rgba(5, 150, 105, 0.85)',
+              borderRadius: 6,
+              order: 2
+            },
+            {
+              type: 'bar',
+              label: '食材與包材成本',
+              data: keys.map(k => buckets[k].cogs),
+              backgroundColor: 'rgba(217, 119, 6, 0.82)',
+              borderRadius: 6,
+              order: 3
+            },
+            {
+              type: 'line',
+              label: '預估淨利',
+              data: keys.map(k => buckets[k].rev - buckets[k].cogs - buckets[k].opex),
+              borderColor: '#0f172a',
+              backgroundColor: '#0f172a',
+              borderWidth: 2.5,
+              tension: 0.3,
+              pointRadius: 3.5,
+              order: 1
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8, font: { size: 12 } } },
+            tooltip: {
+              callbacks: {
+                label: ctx => `${ctx.dataset.label}: ${formatNT(ctx.parsed.y)}`
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: {
+              grid: { color: '#f1f5f9' },
+              ticks: { callback: v => 'NT$' + (Math.abs(v) >= 1000 ? (v / 1000) + 'k' : v) }
+            }
+          }
+        }
+      });
+
+      // 確保至少有勾選項目（若子分類變更）
+      if (selectedRatioSubCats.size === 0 && cogsSubs.length > 0) {
+        cogsSubs.forEach(s => selectedRatioSubCats.add(s));
+      }
+
+      // 圖表 2 勾選膠囊列
+      const toggleBox = document.getElementById('ratioToggleContainer');
+      toggleBox.innerHTML = cogsSubs.map((sub, idx) => {
+        const checked = selectedRatioSubCats.has(sub);
+        const color = COGS_COLORS[idx % COGS_COLORS.length];
+        return `
+          <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer select-none transition ${checked ? 'bg-slate-50 border-slate-300 text-slate-800 shadow-2xs' : 'bg-white border-slate-200 text-slate-400'}">
+            <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleRatioSubCat('${escapeHtml(sub)}')" class="accent-emerald-600 rounded" />
+            <span class="w-2.5 h-2.5 rounded-full" style="background:${color}"></span>
+            <span>${escapeHtml(sub)}</span>
+          </label>
+        `;
+      }).join('');
+
+      // 圖表 2：各食材與包材佔營收比例 (%) 走勢折線圖
+      const ratioDatasets = cogsSubs
+        .map((sub, idx) => ({ sub, color: COGS_COLORS[idx % COGS_COLORS.length] }))
+        .filter(item => selectedRatioSubCats.has(item.sub))
+        .map(item => ({
+          label: `${item.sub} (%)`,
+          data: keys.map(k => {
+            const rev = buckets[k].rev;
+            const c = buckets[k].cogsSub[item.sub] || 0;
+            return rev > 0 ? Number(((c / rev) * 100).toFixed(1)) : 0;
+          }),
+          borderColor: item.color,
+          backgroundColor: item.color,
+          borderWidth: 2.2,
+          tension: 0.3,
+          pointRadius: 3.5
+        }));
+
+      if (charts.ratio) charts.ratio.destroy();
+      charts.ratio = new Chart(document.getElementById('cogsRatioChart'), {
+        type: 'line',
+        data: { labels, datasets: ratioDatasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y}%`
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: {
+              beginAtZero: true,
+              grid: { color: '#f1f5f9' },
+              ticks: { callback: v => v + '%' }
+            }
+          }
+        }
+      });
+    }
+
+    function toggleRatioSubCat(sub) {
+      if (selectedRatioSubCats.has(sub)) selectedRatioSubCats.delete(sub);
+      else selectedRatioSubCats.add(sub);
+      renderDashboard();
+    }
+
+    // =========================================================================
+    // 9. 分頁 2：快速記帳與明細（含模擬資料防混用保護 & 雲端樂觀更新）
+    // =========================================================================
+    function focusQuickAmount() {
+      setTimeout(() => document.getElementById('quickAmount')?.focus(), 100);
+    }
+
+    function setQuickType(type) {
+      document.getElementById('quickType').value = type;
+      document.querySelectorAll('.qtype-btn').forEach(b => {
+        const active = b.dataset.qtype === type;
+        if (active) {
+          const cls = type === 'income' ? 'bg-emerald-600 text-white' : type === 'cogs' ? 'bg-amber-600 text-white' : 'bg-rose-600 text-white';
+          b.className = `qtype-btn py-2.5 text-xs sm:text-sm font-semibold rounded-lg shadow-xs transition ${cls}`;
+        } else {
+          b.className = 'qtype-btn py-2.5 text-xs sm:text-sm font-semibold rounded-lg text-slate-600 hover:bg-slate-200/60 transition';
+        }
+      });
+
+      const subs = settings.subCategories[type] || [];
+      const currentVal = document.getElementById('quickSubCat').value;
+      const selected = subs.includes(currentVal) ? currentVal : (subs[0] || '');
+      document.getElementById('quickSubCat').value = selected;
+
+      const box = document.getElementById('quickSubCatButtons');
+      box.innerHTML = subs.map(s => {
+        const isSel = s === selected;
+        return `
+          <button type="button" onclick="selectQuickSubCat('${escapeHtml(s)}')" data-qsub="${escapeHtml(s)}"
+            class="qsub-btn px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition active:scale-95 ${isSel ? 'bg-slate-900 text-white border-slate-900 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'}">
+            ${escapeHtml(s)}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectQuickSubCat(sub) {
+      document.getElementById('quickSubCat').value = sub;
+      document.querySelectorAll('.qsub-btn').forEach(b => {
+        const isSel = b.dataset.qsub === sub;
+        b.className = `qsub-btn px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border transition active:scale-95 ${isSel ? 'bg-slate-900 text-white border-slate-900 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'}`;
+      });
+    }
+
+    function handleQuickSubmit(keepContinue) {
+      const type = document.getElementById('quickType').value;
+      const subCategory = document.getElementById('quickSubCat').value;
+      const date = document.getElementById('quickDate').value;
+      const amount = Math.round(Number(document.getElementById('quickAmount').value));
+      const note = document.getElementById('quickNote').value.trim();
+
+      if (!date || !subCategory || !amount || amount <= 0) {
+        showToast('請確認日期、子分類與正數金額皆已填寫', 'error');
+        return;
+      }
+
+      const newItem = {
+        id: genTxId(),
+        date,
+        type,
+        category: CATEGORY_BY_TYPE[type],
+        subCategory,
+        amount,
+        note,
+        updatedAt: new Date().toISOString()
+      };
+
+      // 若目前仍在模擬模式，提醒避免正式帳目與模擬資料混在一起
+      if (isDemo) {
+        openCustomModal({
+          title: '目前為模擬資料模式',
+          message: '您正準備新增第一筆正式帳目。建議先清空 45 天模擬資料再儲存，避免測試數字與正式帳目混在一起（清空後若已連雲端也會自動同步）。',
+          tone: 'emerald',
+          buttons: [
+            { label: '取消', style: 'cancel' },
+            {
+              label: '保留模擬資料並加入',
+              style: 'dark',
+              onClick: () => commitNewTransaction(newItem, keepContinue)
+            },
+            {
+              label: '清空模擬並儲存這筆',
+              style: 'primary',
+              onClick: () => {
+                transactions = [];
+                isDemo = false;
+                commitNewTransaction(newItem, keepContinue);
+              }
+            }
+          ]
+        });
+        return;
+      }
+
+      commitNewTransaction(newItem, keepContinue);
+    }
+
+    function commitNewTransaction(item, keepContinue) {
+      // 1. 樂觀立即寫入本機與更新畫面
+      transactions.unshift(item);
+      saveLocalState();
+      refreshAllViews();
+
+      // 2. 清空金額與備註，保留日期與大類
+      document.getElementById('quickAmount').value = '';
+      document.getElementById('quickNote').value = '';
+      if (keepContinue) {
+        showToast(`已記帳「${item.subCategory} ${formatNT(item.amount)}」，請繼續下一筆`);
+        document.getElementById('quickAmount').focus();
+      } else {
+        showToast(`已儲存「${item.subCategory} ${formatNT(item.amount)}」`);
+      }
+
+      // 3. 背景非同步送出至 Google 試算表
+      dispatchCloudOperations([
+        {
+          body: { action: 'add', payload: item },
+          label: `新增 ${item.date} ${item.subCategory} ${formatNT(item.amount)}`
+        }
+      ]);
+    }
+
+    function populateLedgerMonthOptions() {
+      const sel = document.getElementById('ledgerMonth');
+      const prev = sel.value;
+      const months = Array.from(new Set(transactions.map(t => t.date.slice(0, 7)))).sort().reverse();
+      sel.innerHTML = '<option value="all">全部月份</option>' + months.map(m => `<option value="${m}">${m}</option>`).join('');
+      if (months.includes(prev) || prev === 'all') sel.value = prev;
+    }
+
+    function updateLedgerSubCatOptions() {
+      const type = document.getElementById('ledgerType').value;
+      const sel = document.getElementById('ledgerSubCat');
+      const prev = sel.value;
+      let subs = [];
+      if (type === 'all') {
+        subs = [...settings.subCategories.income, ...settings.subCategories.cogs, ...settings.subCategories.opex];
+      } else {
+        subs = [...(settings.subCategories[type] || [])];
+      }
+      // 補上歷史紀錄中出現過的子分類
+      transactions.forEach(t => {
+        if ((type === 'all' || t.type === type) && t.subCategory && !subs.includes(t.subCategory)) {
+          subs.push(t.subCategory);
+        }
+      });
+      sel.innerHTML = '<option value="all">全部子分類</option>' + subs.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+      if (subs.includes(prev) || prev === 'all') sel.value = prev;
+    }
+
+    function renderLedger() {
+      populateLedgerMonthOptions();
+      const month = document.getElementById('ledgerMonth').value;
+      const type = document.getElementById('ledgerType').value;
+      const subCat = document.getElementById('ledgerSubCat').value;
+      const kw = document.getElementById('ledgerSearch').value.trim().toLowerCase();
+
+      const filtered = transactions
+        .filter(t => {
+          if (month !== 'all' && !t.date.startsWith(month)) return false;
+          if (type !== 'all' && t.type !== type) return false;
+          if (subCat !== 'all' && t.subCategory !== subCat) return false;
+          if (kw) {
+            const hay = `${t.date} ${t.category} ${t.subCategory} ${t.note || ''} ${t.amount}`.toLowerCase();
+            if (!hay.includes(kw)) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt.localeCompare(a.updatedAt));
+
+      const netSum = filtered.reduce((acc, t) => acc + (t.type === 'income' ? t.amount : -t.amount), 0);
+      document.getElementById('ledgerSummary').textContent = `共 ${filtered.length} 筆・淨計 ${formatNT(netSum)}`;
+
+      const tbody = document.getElementById('ledgerTableBody');
+      const empty = document.getElementById('ledgerEmpty');
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      tbody.innerHTML = filtered.slice(0, 250).map(t => {
+        const st = TYPE_STYLE[t.type] || TYPE_STYLE.cogs;
+        return `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-3 px-4 whitespace-nowrap text-xs text-slate-600 num">${escapeHtml(t.date)}</td>
+            <td class="py-3 px-4">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 text-[11px] font-semibold rounded-md border ${st.badge}">${st.label}</span>
+                <span class="font-semibold text-slate-800 text-xs sm:text-sm">${escapeHtml(t.subCategory)}</span>
+              </div>
+              ${t.note ? `<div class="text-xs text-slate-500 mt-0.5 break-all">${escapeHtml(t.note)}</div>` : ''}
+            </td>
+            <td class="py-3 px-4 text-right whitespace-nowrap font-bold num ${st.amtCls}">${st.sign}${formatNT(t.amount)}</td>
+            <td class="py-3 px-4 text-center whitespace-nowrap">
+              <button onclick="openEditModal('${escapeHtml(t.id)}')" title="編輯" class="p-2 text-slate-400 hover:text-emerald-700 hover:bg-emerald-50 rounded-xl transition">
+                <i data-lucide="pencil" class="w-4 h-4"></i>
+              </button>
+              <button onclick="promptDeleteTx('${escapeHtml(t.id)}')" title="刪除" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function openEditModal(id) {
+      const tx = transactions.find(t => t.id === id);
+      if (!tx) return;
+      document.getElementById('editTxId').value = tx.id;
+      document.getElementById('editDate').value = tx.date;
+      document.getElementById('editAmount').value = tx.amount;
+      document.getElementById('editType').value = tx.type;
+      populateEditSubCats(tx.subCategory);
+      document.getElementById('editNote').value = tx.note || '';
+      document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    function populateEditSubCats(selectedSub = null) {
+      const type = document.getElementById('editType').value;
+      const list = [...(settings.subCategories[type] || [])];
+      if (selectedSub && !list.includes(selectedSub)) list.push(selectedSub);
+      const sel = document.getElementById('editSubCat');
+      sel.innerHTML = list.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+      if (selectedSub) sel.value = selectedSub;
+    }
+
+    function closeEditModal() {
+      document.getElementById('editModal').classList.add('hidden');
+    }
+
+    function handleEditSubmit(e) {
+      e.preventDefault();
+      const id = document.getElementById('editTxId').value;
+      const idx = transactions.findIndex(t => t.id === id);
+      if (idx === -1) return;
+
+      const type = document.getElementById('editType').value;
+      const updated = {
+        id,
+        date: document.getElementById('editDate').value,
+        type,
+        category: CATEGORY_BY_TYPE[type],
+        subCategory: document.getElementById('editSubCat').value,
+        amount: Math.round(Number(document.getElementById('editAmount').value)),
+        note: document.getElementById('editNote').value.trim(),
+        updatedAt: new Date().toISOString()
+      };
+
+      // 1. 樂觀立即更新本機
+      transactions[idx] = updated;
+      saveLocalState();
+      closeEditModal();
+      refreshAllViews();
+      showToast('已更新帳目');
+
+      // 2. 雲端同步策略：依序送出 delete (舊 ID) 再 add (更新後紀錄)，100% 相容既有 GAS 後端
+      dispatchCloudOperations([
+        { body: { action: 'delete', id }, label: `更新(移除舊筆) ${updated.date} ${updated.subCategory}` },
+        { body: { action: 'add', payload: updated }, label: `更新(寫入新筆) ${updated.date} ${updated.subCategory} ${formatNT(updated.amount)}` }
+      ]);
+    }
+
+    function promptDeleteTx(id) {
+      const tx = transactions.find(t => t.id === id);
+      if (!tx) return;
+      openCustomModal({
+        title: '刪除這筆帳目',
+        message: `確定要刪除「${tx.date}｜${tx.subCategory}｜${formatNT(tx.amount)}」嗎？若已連線 Google 試算表，雲端也會一併刪除。`,
+        tone: 'danger',
+        buttons: [
+          { label: '取消', style: 'cancel' },
+          {
+            label: '確定刪除',
+            style: 'danger',
+            onClick: () => {
+              transactions = transactions.filter(t => t.id !== id);
+              saveLocalState();
+              refreshAllViews();
+              showToast('已刪除該筆帳目', 'info');
+              dispatchCloudOperations([
+                { body: { action: 'delete', id }, label: `刪除 ${tx.date} ${tx.subCategory} ${formatNT(tx.amount)}` }
+              ]);
+            }
+          }
+        ]
+      });
+    }
+
+    // =========================================================================
+    // 10. 分頁 3：月度雙層損益表 (Monthly P&L)
+    // =========================================================================
+    function populatePnLMonthDropdown() {
+      const sel = document.getElementById('pnlMonthSelect');
+      const prev = sel.value;
+      const monthSet = new Set(transactions.map(t => t.date.slice(0, 7)));
+      monthSet.add(getTodayStr().slice(0, 7));
+      const months = Array.from(monthSet).sort().reverse();
+      sel.innerHTML = months.map(m => `<option value="${m}">${m}</option>`).join('');
+      if (months.includes(prev)) sel.value = prev;
+      else if (months.length > 0) sel.value = months[0];
+    }
+
+    function getPrevMonthStr(monthStr) {
+      const [y, m] = monthStr.split('-').map(Number);
+      const d = new Date(y, m - 2, 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function calcMonthPnL(monthStr) {
+      const bySub = { income: {}, cogs: {}, opex: {} };
+      let rev = 0, cogs = 0, opex = 0;
+
+      transactions.filter(t => t.date.startsWith(monthStr)).forEach(t => {
+        const amt = Number(t.amount) || 0;
+        if (bySub[t.type]) bySub[t.type][t.subCategory] = (bySub[t.type][t.subCategory] || 0) + amt;
+        if (t.type === 'income') rev += amt;
+        else if (t.type === 'cogs') cogs += amt;
+        else if (t.type === 'opex') opex += amt;
+      });
+
+      return { bySub, rev, cogs, gross: rev - cogs, opex, net: rev - cogs - opex };
+    }
+
+    function formatMoMDelta(curr, prev, isCost = false) {
+      const diff = curr - prev;
+      if (diff === 0 && prev === 0) return '<span class="text-slate-400 text-xs">—</span>';
+      if (prev === 0) return `<span class="text-slate-600 text-xs font-medium">${diff > 0 ? '+' : ''}${formatNT(diff)}</span>`;
+      const pct = (diff / Math.abs(prev)) * 100;
+      const isGood = isCost ? diff <= 0 : diff >= 0;
+      const cls = isGood ? 'text-emerald-700' : 'text-rose-600';
+      return `<span class="${cls} text-xs font-semibold">${diff > 0 ? '▲' : '▼'} ${Math.abs(pct).toFixed(1)}%</span>`;
+    }
+
+    function renderPnL() {
+      populatePnLMonthDropdown();
+      const monthStr = document.getElementById('pnlMonthSelect').value;
+      if (!monthStr) return;
+      const prevStr = getPrevMonthStr(monthStr);
+
+      document.getElementById('pnlCurrHeader').textContent = `${monthStr} 金額`;
+      document.getElementById('pnlPrevHeader').textContent = `${prevStr} 金額`;
+
+      const curr = calcMonthPnL(monthStr);
+      const prev = calcMonthPnL(prevStr);
+      const pctStr = (v, base) => base > 0 ? ((v / base) * 100).toFixed(1) + '%' : '0.0%';
+
+      let html = '';
+
+      const renderSectionRows = (title, type, isCost) => {
+        const subs = Array.from(new Set([
+          ...(settings.subCategories[type] || []),
+          ...Object.keys(curr.bySub[type]),
+          ...Object.keys(prev.bySub[type])
+        ]));
+        html += `<tr class="bg-slate-50/90"><td colspan="5" class="py-2.5 px-5 text-xs font-bold text-slate-600">${title}</td></tr>`;
+        subs.forEach(sub => {
+          const cVal = curr.bySub[type][sub] || 0;
+          const pVal = prev.bySub[type][sub] || 0;
+          if (cVal === 0 && pVal === 0) return;
+          html += `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 pl-8 pr-5 text-slate-700">${escapeHtml(sub)}</td>
+              <td class="py-2.5 px-5 text-right font-medium text-slate-800">${formatNT(cVal)}</td>
+              <td class="py-2.5 px-5 text-right text-xs text-slate-500">${pctStr(cVal, curr.rev)}</td>
+              <td class="py-2.5 px-5 text-right hidden md:table-cell text-slate-500">${formatNT(pVal)}</td>
+              <td class="py-2.5 px-5 text-right">${formatMoMDelta(cVal, pVal, isCost)}</td>
+            </tr>
+          `;
+        });
+      };
+
+      // 一、營業收入
+      renderSectionRows('一、營業收入細項', 'income', false);
+      html += `
+        <tr class="bg-emerald-50/60 font-bold">
+          <td class="py-3 px-5 text-emerald-900">營業收入合計</td>
+          <td class="py-3 px-5 text-right text-emerald-700">${formatNT(curr.rev)}</td>
+          <td class="py-3 px-5 text-right text-emerald-700">100.0%</td>
+          <td class="py-3 px-5 text-right hidden md:table-cell text-slate-600">${formatNT(prev.rev)}</td>
+          <td class="py-3 px-5 text-right">${formatMoMDelta(curr.rev, prev.rev, false)}</td>
+        </tr>
+      `;
+
+      // 二、直接成本（食材與包材）
+      renderSectionRows('二、減：直接成本（細分食材與包材）', 'cogs', true);
+      html += `
+        <tr class="bg-amber-50/60 font-semibold">
+          <td class="py-3 px-5 text-amber-900">食材與包材合計</td>
+          <td class="py-3 px-5 text-right text-amber-700">-${formatNT(curr.cogs)}</td>
+          <td class="py-3 px-5 text-right text-amber-700">${pctStr(curr.cogs, curr.rev)}</td>
+          <td class="py-3 px-5 text-right hidden md:table-cell text-slate-600">-${formatNT(prev.cogs)}</td>
+          <td class="py-3 px-5 text-right">${formatMoMDelta(curr.cogs, prev.cogs, true)}</td>
+        </tr>
+      `;
+
+      // 營業毛利
+      html += `
+        <tr class="bg-slate-100/90 font-bold border-y border-slate-200">
+          <td class="py-3.5 px-5 text-slate-900">＝ 營業毛利（毛利率）</td>
+          <td class="py-3.5 px-5 text-right text-slate-900">${formatNT(curr.gross)}</td>
+          <td class="py-3.5 px-5 text-right text-emerald-700">${pctStr(curr.gross, curr.rev)}</td>
+          <td class="py-3.5 px-5 text-right hidden md:table-cell text-slate-600">${formatNT(prev.gross)}</td>
+          <td class="py-3.5 px-5 text-right">${formatMoMDelta(curr.gross, prev.gross, false)}</td>
+        </tr>
+      `;
+
+      // 三、營業費用
+      renderSectionRows('三、減：營業費用細項', 'opex', true);
+      html += `
+        <tr class="bg-rose-50/60 font-semibold">
+          <td class="py-3 px-5 text-rose-900">營業費用合計</td>
+          <td class="py-3 px-5 text-right text-rose-700">-${formatNT(curr.opex)}</td>
+          <td class="py-3 px-5 text-right text-rose-700">${pctStr(curr.opex, curr.rev)}</td>
+          <td class="py-3 px-5 text-right hidden md:table-cell text-slate-600">-${formatNT(prev.opex)}</td>
+          <td class="py-3 px-5 text-right">${formatMoMDelta(curr.opex, prev.opex, true)}</td>
+        </tr>
+      `;
+
+      // 稅前淨利
+      const netCls = curr.net >= 0 ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-700';
+      html += `
+        <tr class="${netCls} font-bold text-base border-t-2 border-slate-300">
+          <td class="py-4 px-5">＝ 稅前淨利（淨利率）</td>
+          <td class="py-4 px-5 text-right">${formatNT(curr.net)}</td>
+          <td class="py-4 px-5 text-right">${pctStr(curr.net, curr.rev)}</td>
+          <td class="py-4 px-5 text-right hidden md:table-cell text-slate-600 text-sm">${formatNT(prev.net)}</td>
+          <td class="py-4 px-5 text-right">${formatMoMDelta(curr.net, prev.net, false)}</td>
+        </tr>
+      `;
+
+      document.getElementById('pnlTableBody').innerHTML = html;
+    }
+
+    // =========================================================================
+    // 11. 分頁 4：分類與警戒設定
+    // =========================================================================
+    function renderCategorySettings() {
+      const container = document.getElementById('categorySettingsGrid');
+      const groups = [
+        { type: 'income', title: '營業收入子分類', accent: 'text-emerald-700', hasThreshold: false },
+        { type: 'cogs', title: '食材與包材子分類（含警戒 %）', accent: 'text-amber-700', hasThreshold: true },
+        { type: 'opex', title: '營業費用子分類', accent: 'text-rose-700', hasThreshold: false }
+      ];
+
+      container.innerHTML = groups.map(g => {
+        const list = settings.subCategories[g.type] || [];
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between gap-4">
+            <div class="space-y-3">
+              <h3 class="text-sm font-bold ${g.accent} pb-2 border-b border-slate-100">${g.title}</h3>
+              <div class="space-y-2">
+                ${list.map(sub => {
+                  const usedCount = transactions.filter(t => t.type === g.type && t.subCategory === sub).length;
+                  const thresh = settings.thresholds?.[sub] ?? 10;
+                  return `
+                    <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                      <div class="min-w-0 flex-1">
+                        <div class="text-xs sm:text-sm font-semibold text-slate-800 truncate">${escapeHtml(sub)}</div>
+                        <div class="text-[11px] text-slate-400">已有 ${usedCount} 筆紀錄</div>
+                      </div>
+                      ${g.hasThreshold ? `
+                        <div class="flex items-center gap-1 shrink-0" title="佔營收警戒比例 %">
+                          <span class="text-[11px] text-slate-500">警戒</span>
+                          <input type="number" min="0" max="100" step="0.5" value="${thresh}"
+                            onchange="updateThresholdDraft('${escapeHtml(sub)}', this.value)"
+                            class="num w-14 px-1.5 py-1 text-xs text-center font-semibold bg-white border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-amber-500" />
+                          <span class="text-[11px] text-slate-500">%</span>
+                        </div>
+                      ` : ''}
+                      <button type="button" onclick="removeSubCategory('${g.type}', '${escapeHtml(sub)}', ${usedCount})"
+                        title="移除此子分類"
+                        class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition shrink-0">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                      </button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 pt-3 border-t border-slate-100">
+              <input type="text" id="newSubInput_${g.type}" placeholder="輸入新子分類（如：門市包材）"
+                onkeydown="if(event.key==='Enter'){event.preventDefault();addSubCategory('${g.type}');}"
+                class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-emerald-500" />
+              <button type="button" onclick="addSubCategory('${g.type}')"
+                class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition shrink-0">
+                新增
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function updateThresholdDraft(sub, val) {
+      const n = Math.max(0, Math.min(100, Number(val) || 0));
+      settings.thresholds[sub] = n;
+    }
+
+    function addSubCategory(type) {
+      const input = document.getElementById(`newSubInput_${type}`);
+      const name = input.value.trim();
+      if (!name) return;
+      if (settings.subCategories[type].includes(name)) {
+        showToast('此子分類名稱已存在', 'warn');
+        return;
+      }
+      settings.subCategories[type].push(name);
+      if (type === 'cogs') {
+        settings.thresholds[name] = 10;
+        selectedRatioSubCats.add(name);
+      }
+      input.value = '';
+      saveLocalState();
+      refreshAllViews();
+      showToast(`已新增子分類「${name}」（記得按「儲存設定並同步雲端」）`);
+    }
+
+    function removeSubCategory(type, sub, usedCount) {
+      if (settings.subCategories[type].length <= 1) {
+        showToast('每個大類至少需保留一個子分類', 'error');
+        return;
+      }
+      const doDelete = () => {
+        settings.subCategories[type] = settings.subCategories[type].filter(s => s !== sub);
+        if (type === 'cogs') delete settings.thresholds[sub];
+        saveLocalState();
+        refreshAllViews();
+        showToast(`已移除子分類「${sub}」`, 'info');
+      };
+
+      if (usedCount > 0) {
+        openCustomModal({
+          title: '移除使用中的子分類',
+          message: `「${sub}」已有 ${usedCount} 筆歷史紀錄。移除後舊紀錄仍會完整保留於報表中，但快速記帳選項將不再顯示此按鈕，確定移除嗎？`,
+          tone: 'warn',
+          buttons: [
+            { label: '取消', style: 'cancel' },
+            { label: '確定移除', style: 'danger', onClick: doDelete }
+          ]
+        });
+      } else {
+        doDelete();
+      }
+    }
+
+    function saveCategoriesAndSync() {
+      saveLocalState();
+      refreshAllViews();
+      const cfg = getCloudConfig();
+      if (cfg.configured && !isDemo) {
+        showToast('設定已儲存本機，正在同步至 Google 試算表...');
+        dispatchCloudOperations([
+          { body: { action: 'saveSettings', payload: settings }, label: '同步分類與警戒設定' }
+        ]);
+      } else {
+        showToast('分類與警戒設定已儲存');
+      }
+    }
+
+    // =========================================================================
+    // 12. CSV 匯出 (UTF-8 BOM) 與 JSON 備份還原
+    // =========================================================================
+    function downloadBlob(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function csvCell(v) {
+      const s = String(v ?? '');
+      return (s.includes(',') || s.includes('"') || s.includes('\n')) ? `"${s.replace(/"/g, '""')}"` : s;
+    }
+
+    function exportAllTransactionsCsv() {
+      const sorted = [...transactions].sort((a, b) => a.date.localeCompare(b.date));
+      const headers = ['日期', '大類', '子分類', '金額(NT$)', '備註', 'ID', '最後更新時間'];
+      const rows = sorted.map(t => [
+        t.date,
+        t.category,
+        t.subCategory,
+        t.type === 'income' ? t.amount : -t.amount,
+        t.note || '',
+        t.id,
+        t.updatedAt || ''
+      ]);
+      const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
+      downloadBlob(csv, `店面收支明細_${getTodayStr()}.csv`, 'text/csv;charset=utf-8;');
+      showToast('已匯出收支明細 CSV（Excel 開啟不亂碼）');
+    }
+
+    function exportCurrentMonthPnLCsv() {
+      populatePnLMonthDropdown();
+      const monthStr = document.getElementById('pnlMonthSelect').value || getTodayStr().slice(0, 7);
+      const d = calcMonthPnL(monthStr);
+      const pct = v => d.rev > 0 ? ((v / d.rev) * 100).toFixed(1) + '%' : '0.0%';
+
+      const rows = [
+        ['損益月份', monthStr, ''],
+        ['損益項目 / 子分類', '金額 (NT$)', '佔營收 %'],
+        ['【一、營業收入】', '', '']
+      ];
+      Object.entries(d.bySub.income).forEach(([k, v]) => rows.push([k, v, pct(v)]));
+      rows.push(['營業收入合計', d.rev, '100.0%']);
+
+      rows.push(['【二、減：食材與包材成本】', '', '']);
+      Object.entries(d.bySub.cogs).forEach(([k, v]) => rows.push([k, -v, pct(v)]));
+      rows.push(['食材與包材合計', -d.cogs, pct(d.cogs)]);
+      rows.push(['＝ 營業毛利', d.gross, pct(d.gross)]);
+
+      rows.push(['【三、減：營業費用】', '', '']);
+      Object.entries(d.bySub.opex).forEach(([k, v]) => rows.push([k, -v, pct(v)]));
+      rows.push(['營業費用合計', -d.opex, pct(d.opex)]);
+      rows.push(['＝ 稅前淨利', d.net, pct(d.net)]);
+
+      const csv = '\uFEFF' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+      downloadBlob(csv, `月度損益表_${monthStr}.csv`, 'text/csv;charset=utf-8;');
+      showToast(`已匯出 ${monthStr} 月度損益表 CSV`);
+    }
+
+    function exportJsonBackup() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        schemaVersion: 'sfmt_v3_cloud',
+        transactions,
+        settings
+      };
+      downloadBlob(JSON.stringify(payload, null, 2), `store-finance-backup-${getTodayStr()}.json`, 'application/json;charset=utf-8;');
+      showToast('完整 JSON 備份檔已下載');
+    }
+
+    function handleJsonImport(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const mode = document.querySelector('input[name="jsonImportMode"]:checked')?.value || 'merge';
+      const alsoUpload = document.getElementById('jsonAlsoUploadCloud')?.checked;
+      const reader = new FileReader();
+
+      reader.onload = e => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed.transactions)) throw new Error('檔案格式不符');
+          const importedTx = parsed.transactions.map(normalizeTransaction);
+
+          const executeImport = () => {
+            let newlyAdded = [];
+            if (mode === 'overwrite') {
+              transactions = importedTx;
+              newlyAdded = importedTx;
+              if (parsed.settings) settings = normalizeSettings(parsed.settings);
+            } else {
+              const existIds = new Set(transactions.map(t => t.id));
+              importedTx.forEach(t => {
+                if (!existIds.has(t.id)) {
+                  transactions.push(t);
+                  newlyAdded.push(t);
+                }
+              });
+              if (parsed.settings) {
+                const inc = normalizeSettings(parsed.settings);
+                ['income', 'cogs', 'opex'].forEach(tp => {
+                  settings.subCategories[tp] = Array.from(new Set([...settings.subCategories[tp], ...inc.subCategories[tp]]));
+                });
+                settings.thresholds = { ...settings.thresholds, ...inc.thresholds };
+              }
+            }
+
+            isDemo = false;
+            syncSelectedRatioSubCats();
+            saveLocalState();
+            refreshAllViews();
+            showToast(`已成功匯入 ${newlyAdded.length} 筆帳目`);
+
+            // 若已連線且勾選自動上傳至雲端
+            if (alsoUpload && getCloudConfig().configured && newlyAdded.length > 0) {
+              dispatchCloudOperations([
+                { body: { action: 'importBatch', payload: newlyAdded }, label: `批次上傳 JSON 匯入 ${newlyAdded.length} 筆` },
+                { body: { action: 'saveSettings', payload: settings }, label: '同步匯入之分類設定' }
+              ]);
+            }
+          };
+
+          if (mode === 'overwrite') {
+            openCustomModal({
+              title: '確認覆蓋本機資料',
+              message: `確定要以備份檔中的 ${importedTx.length} 筆帳目覆蓋目前本機全部資料嗎？`,
+              tone: 'warn',
+              buttons: [
+                { label: '取消', style: 'cancel' },
+                { label: '確認覆蓋', style: 'danger', onClick: executeImport }
+              ]
+            });
+          } else {
+            executeImport();
+          }
+        } catch (err) {
+          showToast('匯入失敗：請選擇本工具匯出的有效 JSON 備份檔', 'error');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // =========================================================================
+    // 13. 全域刷新與頁面啟動初始化流程
+    // =========================================================================
+    function refreshAllViews() {
+      setQuickType(document.getElementById('quickType').value || 'cogs');
+      updateLedgerSubCatOptions();
+      if (currentTab === 'dashboard') renderDashboard();
+      if (currentTab === 'ledger') renderLedger();
+      if (currentTab === 'pnl') renderPnL();
+      if (currentTab === 'categories') renderCategorySettings();
+      updateDemoBanner();
+      updateSyncUI();
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      // 1. 立即讀取本機快取並渲染，櫃檯開啟零等待
+      loadLocalState();
+      document.getElementById('quickDate').value = getTodayStr();
+      document.getElementById('gasCodeBlock').textContent = GAS_BACKEND_CODE;
+
+      // 填入已儲存的雲端設定值
+      const cfg = getCloudConfig();
+      document.getElementById('cloudApiUrlInput').value = cfg.url;
+      document.getElementById('cloudApiTokenInput').value = cfg.token;
+
+      setGranularity('week');
+      setDatePreset('last45');
+      setQuickType('cogs');
+      updateLedgerSubCatOptions();
+      populatePnLMonthDropdown();
+      switchTab('dashboard');
+      updateDemoBanner();
+      updateSyncUI();
+      lucide.createIcons();
+
+      // 2. 啟動背景雲端同步（先沖刷離線待補傳佇列，清空後才拉取最新試算表資料）
+      if (cfg.configured) {
+        await pullFromCloud({ silent: true, autoExitDemo: true });
+      }
+    });
+  </script>
+</body>
+</html>
